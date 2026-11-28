@@ -99,7 +99,7 @@
 
 Порядок:
 
-1. **Остановить сервер** (скрипт сам откажется работать, если процесс `mohist` запущен — сейчас он запущен, PID 5196).
+1. **Остановить сервер** (скрипт сам откажется работать, если процесс `mohist` запущен).
 2. Запустить скрипт:
 
    ```powershell
@@ -111,7 +111,7 @@
    - создаёт `C:\Server_Skyblock\_archive\bentobox-reset-<дата>\`;
    - копирует туда текущий `BSkyBlock/config.yml` и `database_backup`;
    - **перемещает** живой `plugins\BentoBox\database` в архив (BentoBox создаст пустую БД);
-   - перемещает туда же `bskyblock_world*`, если они появятся;
+   - перемещает туда же миры `bskyblock_world*` — они могут лежать как в корне сервера, так и во вложенном контейнере `world\bskyblock_world*` (на этом Mohist-сервере — во втором; скрипт проверяет оба пути);
    - копирует патченный конфиг на место живого;
    - печатает итоговые значения пяти ключей для проверки.
 3. Запустить сервер — `bskyblock_world` сгенерируется заново.
@@ -130,15 +130,29 @@ Select-String -Path C:\Server_Skyblock\plugins\BentoBox\addons\BSkyBlock\config.
 
 ## 7. Откат
 
+Остановить сервер, затем восстановить конфиг, БД и миры из архива `C:\Server_Skyblock\_archive\bentobox-reset-<дата>\`:
+
 ```powershell
-# конфиг
-Copy-Item C:\Server_Skyblock\_archive\bentobox-reset-<дата>\BSkyBlock-config.yml.before `
+$arc = 'C:\Server_Skyblock\_archive\bentobox-reset-<дата>'   # подставить реальную дату
+
+# 1. конфиг
+Copy-Item "$arc\BSkyBlock-config.yml.before" `
           C:\Server_Skyblock\plugins\BentoBox\addons\BSkyBlock\config.yml -Force
-# БД
+
+# 2. БД
 Remove-Item C:\Server_Skyblock\plugins\BentoBox\database -Recurse -Force
-Move-Item   C:\Server_Skyblock\_archive\bentobox-reset-<дата>\database.live `
-            C:\Server_Skyblock\plugins\BentoBox\database
+Move-Item   "$arc\database.live" C:\Server_Skyblock\plugins\BentoBox\database
+
+# 3. миры (на этом сервере — во вложенном контейнере world\)
+Remove-Item C:\Server_Skyblock\world\bskyblock_world          -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item C:\Server_Skyblock\world\bskyblock_world_nether   -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item C:\Server_Skyblock\world\bskyblock_world_the_end  -Recurse -Force -ErrorAction SilentlyContinue
+Move-Item "$arc\bskyblock_world"          C:\Server_Skyblock\world\
+Move-Item "$arc\bskyblock_world_nether"   C:\Server_Skyblock\world\
+Move-Item "$arc\bskyblock_world_the_end"  C:\Server_Skyblock\world\
 ```
+
+После этого запустить сервер: вернётся прежний мир со старым шагом сетки (128). Архив остаётся на месте, повторный откат возможен.
 
 ## 8. Ограничения и что осталось за рамками
 
