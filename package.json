@@ -1,13 +1,13 @@
 {
   "name": "bodayan-launcher",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "bodaYan Launcher",
   "author": "bodaYan",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "icons": "node scripts/build-icons.js",
-    "test": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js && node scripts/test-self-update.js && node scripts/test-netsel.js",
+    "test": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js && node scripts/test-self-update.js && node scripts/test-netsel.js && node scripts/test-main-init.js",
     "test:nickname": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js",
     "test:nickname-session": "node scripts/test-nickname-session.js",
     "test:self-update": "node scripts/test-self-update.js",

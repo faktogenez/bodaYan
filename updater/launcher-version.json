@@ -1,10 +1,10 @@
 {
-  "version": "1.1.4",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.4/bodaYan-Launcher.exe",
-  "sha1": "adb313f4367f14c4275dcfc2966855dd9dfd6ccb",
-  "size": 127496327,
+  "version": "1.1.5",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.5/bodaYan-Launcher.exe",
+  "sha1": "49fb197d2ad4e52915237217991aedb69f64adb8",
+  "size": 127497024,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Исправлен запуск игры на машинах с очисткой %TEMP% или активным антивирусом: встроенная JRE (Java 17) теперь закрепляется в постоянном каталоге %APPDATA%\\bodaYan\\jre и берётся оттуда, поэтому java не пропадает между стартом лаунчера и запуском Minecraft (устранён сбой 'launch вернул null' / '\"java\" is not recognized')."
+  "notes": "Исправлена ошибка запуска v1.1.4: LOCAL_JRE теперь инициализируется до раннего вызова resolveJavaPath(), поэтому лаунчер больше не падает с Cannot access 'LOCAL_JRE' before initialization. Сохранено исправление v1.1.4: встроенная JRE закрепляется в %APPDATA%\\bodaYan\\jre."
 }

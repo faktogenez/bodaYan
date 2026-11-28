@@ -26,6 +26,7 @@ const EXE_DIR = app.isPackaged
 // стола рядом создавались бы config/minecraft/updater — теперь всё хранится в %APPDATA%\bodaYan.
 // В dev-режиме используется корень проекта.
 const DATA_DIR = app.isPackaged ? path.join(app.getPath("appData"), "bodaYan") : ROOT;
+const LOCAL_JRE = path.join(DATA_DIR, "jre");
 
 // Лог (debug.log в каталоге данных) — только при process.env.DEBUG.
 logger.setLogDir(DATA_DIR);
@@ -610,8 +611,6 @@ function javaExeIn(dir) {
 // удалит оттуда javaw.exe, Java «пропадёт» уже после старта лаунчера (в отчёте bodaYan:
 // на старте встроенная JRE найдена, при запуске игры — нет). Поэтому один раз копируем
 // встроенную JRE в постоянный каталог данных и далее используем её оттуда.
-const LOCAL_JRE = path.join(DATA_DIR, "jre");
-
 function ensureStableJre() {
   const localBin = path.join(LOCAL_JRE, "bin");
   const existing = javaExeIn(localBin);
