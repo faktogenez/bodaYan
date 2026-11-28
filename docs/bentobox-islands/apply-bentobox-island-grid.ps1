@@ -62,12 +62,21 @@ if (Test-Path $liveDb) {
 
 # --- 3. move island worlds out ----------------------------------------------
 Write-Host "[3/6] island worlds"
+# On Mohist the island worlds may be nested under the main world container
+# (e.g. <ServerRoot>\world\bskyblock_world) instead of the server root, so
+# check both locations.
 foreach ($w in 'bskyblock_world', 'bskyblock_world_nether', 'bskyblock_world_the_end') {
-    $p = Join-Path $ServerRoot $w
-    if (Test-Path $p) {
-        Move-Item $p (Join-Path $archive $w) -Force
-        Write-Host "      moved $w"
-    } else {
+    $candidates = @((Join-Path $ServerRoot $w), (Join-Path (Join-Path $ServerRoot 'world') $w))
+    $moved = $false
+    foreach ($p in $candidates) {
+        if (Test-Path $p) {
+            Move-Item $p (Join-Path $archive $w) -Force
+            Write-Host "      moved $w from $p"
+            $moved = $true
+            break
+        }
+    }
+    if (-not $moved) {
         Write-Host "      $w not present - skipped"
     }
 }
