@@ -8,9 +8,9 @@
 
 ---
 
-## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-11-28, ч.5) — читать первым
+## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-11-28, ч.6) — читать первым
 
-**САМОЕ СВЕЖЕЕ (лаунчер):** выпущен релиз **v1.1.4** (фикс запуска игры на ПК с очисткой `%TEMP%` / антивирусом — закрепление встроенной JRE в `%APPDATA%\bodaYan\jre`). Сборка `npm run dist` прошла (exit 0), тесты 51/51 PASS, релиз опубликован и является `latest`: `https://github.com/faktogenez/bodaYan/releases/tag/v1.1.4`. Детали — раздел 11 «Сессия 2026-11-28 (ч.5)».
+**САМОЕ СВЕЖЕЕ (лаунчер):** опубликован **v1.1.5** с исправлением startup-crash из v1.1.4 (`LOCAL_JRE` TDZ). Сборка `npm run dist` прошла, `npm test` — 52 проверки PASS, релиз `latest`: `https://github.com/faktogenez/bodaYan/releases/tag/v1.1.5`. Коммит кода `fbee641` уже запушен; исправление и тест включены. Поскольку v1.1.4 падает до показа окна и до проверки self-update, пользователю с этой версией нужно **один раз скачать v1.1.5 вручную**; последующие обновления снова будут автоматическими. Детали — раздел 11 «Сессия 2026-11-28 (ч.6)».
 
 **Ниже — предыдущая (серверная) задача (2026-11-28, ч.2):**
 
@@ -679,6 +679,22 @@ Google Drive/
 ## 11. Журнал сессий (детальные записи)
 
 > Заполняется по итогам КАЖДОЙ сессии. Новые записи добавлять сверху (свежее — выше). Формат: изменения в коде/конфиге → действия → результаты → статус → проблемы → открытые вопросы.
+
+### Сессия 2026-11-28 (ч.6) — hotfix v1.1.5: startup-crash после автообновления до v1.1.4
+
+**Задача:** пользователь прислал скрин: Electron показывает `ReferenceError: Cannot access 'LOCAL_JRE' before initialization` в `ensureStableJre`, вызванном из `resolveJavaPath` при старте.
+
+**Первопричина:** `diagnostic.configure()` вызывается на верхнем уровне main.js и немедленно вычисляет `javaPath: resolveJavaPath()`. `resolveJavaPath()` вызывается до объявления `const LOCAL_JRE` (которое находилось ниже в файле), что приводит к temporal dead zone и аварийному завершению до создания окна.
+
+**Изменения:**
+- [main.js](file:///C:/Users/LEO/AppleLauncher/main.js): `LOCAL_JRE` перемещён непосредственно под `DATA_DIR`, до раннего `diagnostic.configure()`. Логика поиска и закрепления JRE не менялась.
+- [scripts/test-main-init.js](file:///C:/Users/LEO/AppleLauncher/scripts/test-main-init.js): добавлен тест порядка инициализации; включён в `npm test`.
+- Версия повышена до `1.1.5` в `package.json` и `config/config.json`; добавлена запись в `CHANGELOG.md`.
+- [updater/launcher-version.json](file:///C:/Users/LEO/AppleLauncher/updater/launcher-version.json): URL релиза v1.1.5, SHA1 `49fb197d2ad4e52915237217991aedb69f64adb8`, размер `127497024`.
+
+**Проверки и публикация:** `node --check main.js` OK; `npm test` — 52 проверки PASS (включая новый init-order test); `npm run dist` — exit 0. Опубликован GitHub Release v1.1.5: `https://github.com/faktogenez/bodaYan/releases/tag/v1.1.5`, assets `bodaYan-Launcher.exe` (127497024 Б) и `launcher-version.json` (683 Б). Удалённый `/releases/latest/download/launcher-version.json` проверен: `version=1.1.5`, SHA1/размер совпадают. Кодовый коммит `fbee641 fix(release): v1.1.5 startup after self-update` запушен в `origin/main`.
+
+**Важное ограничение восстановления:** v1.1.4 аварийно падает при загрузке main.js, ещё до события `did-finish-load`, где начинается self-update. Поэтому сломанный экземпляр не может сам скачать свой hotfix; на этом ноутбуке требуется однократная ручная установка v1.1.5. После неё самообновление снова работает штатно.
 
 ### Сессия 2026-11-28 (ч.5) — Релиз v1.1.4: сборка, публикация, анализ механизма обновлений
 
