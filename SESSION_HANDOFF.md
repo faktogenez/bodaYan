@@ -8,9 +8,9 @@
 
 ---
 
-## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-11-28, ч.6) — читать первым
+## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-11-28, ч.7) — читать первым
 
-**САМОЕ СВЕЖЕЕ (лаунчер):** опубликован **v1.1.5** с исправлением startup-crash из v1.1.4 (`LOCAL_JRE` TDZ). Сборка `npm run dist` прошла, `npm test` — 52 проверки PASS, релиз `latest`: `https://github.com/faktogenez/bodaYan/releases/tag/v1.1.5`. Коммит кода `fbee641` уже запушен; исправление и тест включены. Поскольку v1.1.4 падает до показа окна и до проверки self-update, пользователю с этой версией нужно **один раз скачать v1.1.5 вручную**; последующие обновления снова будут автоматическими. Детали — раздел 11 «Сессия 2026-11-28 (ч.6)».
+**САМОЕ СВЕЖЕЕ (лаунчер):** опубликован **v1.1.6** с исправлением Java probe: для `-version` MCLC теперь получает `java.exe`, игра запускается с `windowsHide` (без консольного окна). `npm test` PASS, `npm run dist` exit 0. Релиз `latest`: `https://github.com/faktogenez/bodaYan/releases/tag/v1.1.6`, манифест проверен онлайн. Коммит кода `4ff27f5` запушен; детали — раздел 11 «Сессия 2026-11-28 (ч.7)».
 
 **Ниже — предыдущая (серверная) задача (2026-11-28, ч.2):**
 
@@ -679,6 +679,21 @@ Google Drive/
 ## 11. Журнал сессий (детальные записи)
 
 > Заполняется по итогам КАЖДОЙ сессии. Новые записи добавлять сверху (свежее — выше). Формат: изменения в коде/конфиге → действия → результаты → статус → проблемы → открытые вопросы.
+
+### Сессия 2026-11-28 (ч.7) — hotfix v1.1.6: Java probe через `javaw.exe` падает в MCLC
+
+**Задача:** пользователь предоставил отчёты v1.1.5 `17-55-12` и `17-55-36`. Сам лаунчер успешно стартует, self-update считает текущую и удалённую версии 1.1.5; проверка модпака проходит (49/49 skipped). Ошибка возникает только при старте игры: MCLC выполняет `"C:\Users\NoName\AppData\Roaming\bodaYan\jre\bin\javaw.exe" -version` и возвращает `launch вернул null`. В отчётах нет exit code/stdout/stderr, поэтому конкретная неисправность JRE на удалённом ПК не раскрыта.
+
+**Выявленная несовместимость:** локальный источник MCLC 3.18.2 (`components/handler.js`) вызывает `child.exec('"${java}" -version')` и парсит версию из stderr. `resolveJavaPath()` раньше предпочитал `javaw.exe`; Oracle описывает `javaw` как вариант без связанного консольного окна, поэтому он непригоден для консольной версии-проверки MCLC.
+
+**Изменения:**
+- [main.js](file:///C:/Users/LEO/AppleLauncher/main.js): `javaExeIn()` и fallback-кандидаты теперь предпочитают `java.exe`; переопределён `Client.prototype.startMinecraft`, чтобы запускать Minecraft через `java.exe` с `windowsHide: true` на Windows, сохранив передачу stdout/stderr и close events.
+- [scripts/test-main-init.js](file:///C:/Users/LEO/AppleLauncher/scripts/test-main-init.js): расширены проверки выбора `java.exe` и скрытия окна консоли.
+- Версия обновлена до 1.1.6 в package/config/changelog; манифест содержит SHA1 `595c8565ef7fbd8f7df7d272973240b85af46faa`, размер `127497845`.
+
+**Проверки/публикация:** `node --check main.js` OK; `npm test` PASS; `npm run dist` exit 0. Опубликован GitHub Release v1.1.6 (`https://github.com/faktogenez/bodaYan/releases/tag/v1.1.6`), ассеты: EXE (127497845 Б), манифест (700 Б). `latest` и удалённый манифест проверены: `version=1.1.6`, URL/SHA1/size совпадают. Коммит `4ff27f5 fix(release): v1.1.6 Java probe for Windows` запушен в `origin/main`.
+
+**Ограничение проверки:** сборка и кодовый путь проверены локально, запуск Minecraft на ноутбуке NoName ещё требуется подтвердить. Если игра всё ещё не стартует, запросить вывод PowerShell-проверки `java.exe -version` и `javaw.exe -version` из `%APPDATA%\bodaYan\jre\bin`; не удалять JRE до снятия результатов.
 
 ### Сессия 2026-11-28 (ч.6) — hotfix v1.1.5: startup-crash после автообновления до v1.1.4
 
