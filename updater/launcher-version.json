@@ -1,10 +1,10 @@
 {
-  "version": "1.1.5",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.5/bodaYan-Launcher.exe",
-  "sha1": "49fb197d2ad4e52915237217991aedb69f64adb8",
-  "size": 127497024,
+  "version": "1.1.6",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.6/bodaYan-Launcher.exe",
+  "sha1": "595c8565ef7fbd8f7df7d272973240b85af46faa",
+  "size": 127497845,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Исправлена ошибка запуска v1.1.4: LOCAL_JRE теперь инициализируется до раннего вызова resolveJavaPath(), поэтому лаунчер больше не падает с Cannot access 'LOCAL_JRE' before initialization. Сохранено исправление v1.1.4: встроенная JRE закрепляется в %APPDATA%\\bodaYan\\jre."
+  "notes": "Исправлена проверка Java при старте Minecraft: для `-version` используется java.exe с выводом версии, а консоль Java при запуске игры скрывается. Сохранены исправления v1.1.4/v1.1.5: JRE закрепляется в %APPDATA%\\bodaYan\\jre, устранена ошибка LOCAL_JRE до инициализации."
 }

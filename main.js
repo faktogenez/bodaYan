@@ -15,6 +15,21 @@ const diagnostic = require("./src/diagnostic");
 
 const ROOT = __dirname;
 
+// MCLC checks `javaPath -version` and parses stderr, so use the console launcher
+// (java.exe). Hide its Windows console when it starts the actual Minecraft process.
+Client.prototype.startMinecraft = function startMinecraft(launchArguments) {
+  const java = this.options.javaPath || "java";
+  const minecraft = spawn(java, launchArguments, {
+    cwd: this.options.overrides.cwd || this.options.root,
+    detached: this.options.overrides.detached,
+    windowsHide: process.platform === "win32"
+  });
+  minecraft.stdout.on("data", (data) => this.emit("data", data.toString("utf-8")));
+  minecraft.stderr.on("data", (data) => this.emit("data", data.toString("utf-8")));
+  minecraft.on("close", (code) => this.emit("close", code));
+  return minecraft;
+};
+
 // Папка, из которой запущен EXE. В portable-сборке electron-builder распаковывает приложение
 // в %TEMP%, поэтому реальную папку запуска берём из PORTABLE_EXECUTABLE_DIR, а не из process.execPath.
 // Используется только для поиска встроенной JRE рядом с EXE и для миграции старых данных.
@@ -599,7 +614,7 @@ function patchAuthlib(versionJsonPath) {
 
 // Путь к исполняемому файлу Java внутри каталога bin (Windows — javaw/java).
 function javaExeIn(dir) {
-  const names = process.platform === "win32" ? ["javaw.exe", "java.exe"] : ["java"];
+  const names = process.platform === "win32" ? ["java.exe", "javaw.exe"] : ["java"];
   for (const n of names) {
     const p = path.join(dir, n);
     if (fs.existsSync(p)) return p;
@@ -649,10 +664,11 @@ function resolveJavaPath() {
   const bundled = process.resourcesPath || "";
   const candidates = process.platform === "win32"
     ? [
-        path.join(bundled, "jre", "bin", "javaw.exe"),
         path.join(bundled, "jre", "bin", "java.exe"),
-        path.join(EXE_DIR, "jre", "bin", "javaw.exe"),
+        path.join(bundled, "jre", "bin", "javaw.exe"),
         path.join(EXE_DIR, "jre", "bin", "java.exe"),
+        path.join(EXE_DIR, "jre", "bin", "javaw.exe"),
+        path.join(ROOT, "jre", "bin", "java.exe"),
         path.join(ROOT, "jre", "bin", "javaw.exe")
       ]
     : [

@@ -13,6 +13,16 @@ assert(
   localJreDeclaration < diagnosticConfigureCall,
   "LOCAL_JRE must be initialized before diagnostic.configure calls resolveJavaPath"
 );
+assert(
+  source.includes('["java.exe", "javaw.exe"]'),
+  "the Java console launcher must be preferred for MCLC's -version check"
+);
+assert(
+  source.includes("windowsHide: process.platform === \"win32\""),
+  "the Minecraft process must not show a Windows console"
+);
 
 console.log("main initialization tests");
 console.log("  PASS LOCAL_JRE is initialized before diagnostic.configure");
+console.log("  PASS java.exe is preferred for the MCLC version check");
+console.log("  PASS the Minecraft Java console is hidden on Windows");
