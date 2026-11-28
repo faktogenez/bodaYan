@@ -1,10 +1,10 @@
 {
-  "version": "1.1.3",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.3/bodaYan-Launcher.exe",
-  "sha1": "50de6eb521443adc44057c6661d709eb30b3d203",
-  "size": 127502953,
+  "version": "1.1.4",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.4/bodaYan-Launcher.exe",
+  "sha1": "adb313f4367f14c4275dcfc2966855dd9dfd6ccb",
+  "size": 127496327,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Управление фонами без пересборки: свои фоны кладутся в папку %APPDATA%\\bodaYan\\backgrounds и подхватываются на лету (добавление/удаление применяется без перезапуска). Добавлена кнопка «Папка фонов». Пока лаунчер качает файлы или обновляется, форма входа и кнопка «Играть» скрыты за панелью ожидания, кнопка «Сообщить о проблеме» сделана заметной."
+  "notes": "Исправлен запуск игры на машинах с очисткой %TEMP% или активным антивирусом: встроенная JRE (Java 17) теперь закрепляется в постоянном каталоге %APPDATA%\\bodaYan\\jre и берётся оттуда, поэтому java не пропадает между стартом лаунчера и запуском Minecraft (устранён сбой 'launch вернул null' / '\"java\" is not recognized')."
 }

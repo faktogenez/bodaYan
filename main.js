@@ -596,15 +596,56 @@ function patchAuthlib(versionJsonPath) {
   }
 }
 
-// Поиск Java 17: 1) явный путь из config.json; 2) встроенная JRE внутри EXE
-// (resources/jre — extraResources); 3) JRE рядом с EXE (EXE_DIR/jre);
-// 4) иначе пусто — minecraft-launcher-core возьмёт java/javaw из PATH.
+// Путь к исполняемому файлу Java внутри каталога bin (Windows — javaw/java).
+function javaExeIn(dir) {
+  const names = process.platform === "win32" ? ["javaw.exe", "java.exe"] : ["java"];
+  for (const n of names) {
+    const p = path.join(dir, n);
+    if (fs.existsSync(p)) return p;
+  }
+  return "";
+}
+
+// Portable-EXE распаковывается в %TEMP% при каждом запуске. Если антивирус/чистильщик
+// удалит оттуда javaw.exe, Java «пропадёт» уже после старта лаунчера (в отчёте bodaYan:
+// на старте встроенная JRE найдена, при запуске игры — нет). Поэтому один раз копируем
+// встроенную JRE в постоянный каталог данных и далее используем её оттуда.
+const LOCAL_JRE = path.join(DATA_DIR, "jre");
+
+function ensureStableJre() {
+  const localBin = path.join(LOCAL_JRE, "bin");
+  const existing = javaExeIn(localBin);
+  if (existing) return existing;
+  try {
+    const srcRoot = [process.resourcesPath || "", EXE_DIR, ROOT].find(
+      (r) => r && javaExeIn(path.join(r, "jre", "bin"))
+    );
+    if (!srcRoot) return "";
+    const src = path.join(srcRoot, "jre");
+    if (path.resolve(src) === path.resolve(LOCAL_JRE)) return ""; // dev: уже корень проекта
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.cpSync(src, LOCAL_JRE, { recursive: true });
+    const copied = javaExeIn(localBin);
+    if (copied) logger.log("[java] встроенная JRE закреплена в постоянном каталоге:", LOCAL_JRE);
+    return copied;
+  } catch (err) {
+    logger.warn("[java] не удалось закрепить встроенную JRE:", err.message);
+    return "";
+  }
+}
+
+// Поиск Java 17: 1) явный путь из config.json; 2) закреплённая копия JRE в каталоге данных;
+// 3) встроенная JRE внутри EXE (resources/jre); 4) JRE рядом с EXE (EXE_DIR/jre);
+// 5) иначе пусто — minecraft-launcher-core возьмёт java/javaw из PATH.
 function resolveJavaPath() {
   const configured = String(CONFIG.launcher.javaPath || "").trim();
   if (configured) {
     if (fs.existsSync(configured)) return configured;
     logger.warn("[java] путь из config.json не найден:", configured);
   }
+
+  const stable = ensureStableJre();
+  if (stable) return stable;
 
   const bundled = process.resourcesPath || "";
   const candidates = process.platform === "win32"
