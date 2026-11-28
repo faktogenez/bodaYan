@@ -1,10 +1,10 @@
 {
-  "version": "1.1.7",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.7/bodaYan-Launcher.exe",
-  "sha1": "cdd8ae2a623c9877832cb950739c9fef1457ccb9",
-  "size": 127495143,
+  "version": "1.1.8",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.8/bodaYan-Launcher.exe",
+  "sha1": "d53deb367b5d54027a08ed094d99518c4f19fbbc",
+  "size": 127494552,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Исправлено восстановление неполной встроенной JRE: лаунчер проверяет lib/jvm.cfg, jvm.dll и запуск java.exe -version. Повреждённая копия в %APPDATA%\\bodaYan\\jre автоматически заменяется проверенной копией из EXE. Сохранены исправления v1.1.5/v1.1.6."
+  "notes": "Исправлен layout-check Windows JRE: jvm.dll проверяется в bin/server/jvm.dll. Теперь повреждённая копия в %APPDATA%\\bodaYan\\jre восстанавливается из JRE внутри EXE; причины отказа кандидатов попадают в лог."
 }
