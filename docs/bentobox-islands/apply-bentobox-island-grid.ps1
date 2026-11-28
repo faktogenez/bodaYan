@@ -2,11 +2,13 @@
 <#
   apply-bentobox-island-grid.ps1
 
-  Applies the BSkyBlock island-grid settings produced by the island generation audit:
-    distance-between-islands: 48   (unchanged)
-    protection-range        : 24   (was 30 -> neighbouring protection boxes overlapped by 6 blocks)
-    start-x / start-z       : 0/0  (was -50/120 -> grid origin moved to the centre of bskyblock_world)
-    max-islands             : 21   (cells fully inside view-distance=8 => 128 block radius)
+  Applies the BSkyBlock island-grid settings produced by the island generation audit.
+  Variant B1 (2026-11-29):
+    distance-between-islands: 36   (RADIUS; centre-to-centre grid step = 2x36 = 72 blocks)
+    protection-range        : 24   (2P=48 <= 72 -> gap 24; box 49x49)
+    start-x / start-z       : 0/0  (grid origin at the centre of bskyblock_world)
+    island-height           : 64   (kept at the live value)
+    max-islands             : 9    (cells fully inside view-distance=8 => 128 block radius: 72-grid)
 
   BentoBox forbids changing distance/start on a live database, so this script performs a
   full reset: config + live database are archived before anything is replaced.
@@ -90,5 +92,5 @@ Write-Host "  1. Start the server. BentoBox will regenerate bskyblock_world from
 Write-Host "  2. Reserve the central cell (0,0) as the game-mode spawn island so players"
 Write-Host "     occupy ring 1 and outward (check the exact subcommand with: /bsbadmin help)."
 Write-Host "  3. Verify: /bbox version, /bsbadmin island info <player>"
-Write-Host "  4. Create 2-3 test islands and confirm their centers land on the 48-block grid"
-Write-Host "     anchored at 0,0 and that protection boxes do not overlap."
+Write-Host "  4. Create 2-3 test islands and confirm their centers land on the 72-block grid"
+Write-Host "     anchored at 0,0 and that protection boxes do not overlap (spawn touches ring 1)."

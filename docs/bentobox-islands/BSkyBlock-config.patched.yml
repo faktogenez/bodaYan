@@ -51,12 +51,16 @@ world:
   # It is the same for every dimension : Overworld, Nether and End.
   # This value cannot be changed mid-game and the plugin will not start if it is different.
   # /!\ BentoBox currently does not support changing this value mid-game. If you do need to change it, do a full reset of your databases and worlds.
-  distance-between-islands: 48
+  # [apple-grid B1] 36 => шаг сетки центров = 2x36 = 72 блока.
+  # ВАЖНО: этот параметр — РАДИУС, а не шаг. Живая БД была 64 -> шаг 128 (вдвое больше замысла),
+  # отсюда зазор 88 между островами и плохая видимость соседей.
+  distance-between-islands: 36
   # Default protection range radius in blocks. Cannot be larger than distance.
   # Admins can change protection sizes for players individually using /bsbadmin range set <player> <new range>
   # or set this permission: bskyblock.island.range.<number>
-  # [apple-grid] 24 = distance-between-islands / 2: зоны защиты соседних ячеек
-  # соприкасаются, но не пересекаются (было 30 -> перекрытие 6 блоков с каждой стороны).
+  # [apple-grid B1] 24: бокс 49x49; 2P = 48 <= шаг 72 (зазор 24 между соседями).
+  # Верхний предел при шаге 72 задаёт спавн (P_s = 2P = 48): P_s + P = 72 => P <= 24.
+  # Значит апгрейды диапазона (range set) выше 24 надо закрыть, иначе наезд на спавн.
   protection-range: 24
   # Start islands at these coordinates. This is where new islands will start in the
   # world. These must be a factor of your island distance, but the plugin will auto
@@ -73,7 +77,8 @@ world:
   offset-z: 0
   # Island height - Lowest is 5.
   # It is the y coordinate of the bedrock block in the schem.
-  island-height: 56
+  # [apple-grid B1] 64 = текущее живое значение; синхронизировано, чтобы патч не менял высоту.
+  island-height: 64
   # Use your own world generator for this world.
   # In this case, the plugin will not generate anything.
   # If used, you must specify the world name and generator in the bukkit.yml file.
@@ -87,11 +92,11 @@ world:
   sea-height: 0
   # Maximum number of islands in the world. Set to -1 or 0 for unlimited.
   # If the number of islands is greater than this number, it will stop players from creating islands.
-  # [apple-grid] 21 = число ячеек сетки (шаг 48), целиком попадающих в зону видимости
-  # view-distance=8 (128 блоков) от центра: кольцо 0 (1) + кольцо 1 (8) + кольцо 2 (12 из 16).
-  # Центральную ячейку занимает спавн-остров, поэтому игрокам остаётся 20.
+  # [apple-grid B1] 9 = число ячеек сетки (шаг 72), целиком попадающих в зону видимости
+  # view-distance=8 (128 блоков): #{(i,j) : 72*sqrt(i^2+j^2) <= 128} = 9
+  # (кольцо 0 = 1 + кольцо 1 = 8). Центральную ячейку занимает спавн-остров => игрокам 8.
   # Верните -1, если ограничение по зоне видимости не нужно.
-  max-islands: 21
+  max-islands: 9
   # The default game mode for this world. Players will be set to this mode when they create
   # a new island for example. Options are SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR
   default-game-mode: SURVIVAL
