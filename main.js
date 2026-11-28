@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
-const { spawn, spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
 const { Client } = require("minecraft-launcher-core");
 const updater = require("./src/updater");
@@ -12,6 +12,7 @@ const nicknameSession = require("./src/nicknameSession");
 const nicknameValidation = require("./src/nicknameValidation");
 const logger = require("./src/logger");
 const diagnostic = require("./src/diagnostic");
+const javaRuntime = require("./src/javaRuntime");
 
 const ROOT = __dirname;
 
@@ -612,87 +613,17 @@ function patchAuthlib(versionJsonPath) {
   }
 }
 
-// Путь к исполняемому файлу Java внутри каталога bin (Windows — javaw/java).
-function javaExeIn(dir) {
-  const names = process.platform === "win32" ? ["java.exe", "javaw.exe"] : ["java"];
-  for (const n of names) {
-    const p = path.join(dir, n);
-    if (fs.existsSync(p)) return p;
-  }
-  return "";
-}
-
-function inspectJre(root) {
-  const javaExe = javaExeIn(path.join(root, "bin"));
-  if (!javaExe) return { ok: false, reason: "bin/java executable is missing" };
-
-  if (process.platform === "win32") {
-    const required = [
-      path.join(root, "lib", "jvm.cfg"),
-      path.join(root, "lib", "server", "jvm.dll")
-    ];
-    const missing = required.find((file) => !fs.existsSync(file));
-    if (missing) return { ok: false, javaExe, reason: `required runtime file is missing: ${missing}` };
-  }
-
-  const probe = spawnSync(javaExe, ["-version"], {
-    encoding: "utf8",
-    timeout: 15000,
-    windowsHide: true
-  });
-  const output = `${probe.stdout || ""}\n${probe.stderr || ""}`;
-  if (probe.error || probe.status !== 0 || !/version\s+"17\./i.test(output)) {
-    return {
-      ok: false,
-      javaExe,
-      reason: probe.error ? probe.error.message : (output.trim() || `java exited with code ${probe.status}`)
-    };
-  }
-  return { ok: true, javaExe };
-}
-
 // Portable-EXE распаковывается в %TEMP% при каждом запуске. Если антивирус/чистильщик
 // удалит оттуда javaw.exe, Java «пропадёт» уже после старта лаунчера (в отчёте bodaYan:
 // на старте встроенная JRE найдена, при запуске игры — нет). Поэтому один раз копируем
 // встроенную JRE в постоянный каталог данных и далее используем её оттуда.
 function ensureStableJre() {
-  const existing = inspectJre(LOCAL_JRE);
-  if (existing.ok) return existing.javaExe;
-  if (existing.javaExe || fs.existsSync(LOCAL_JRE)) {
-    logger.warn("[java] закреплённая JRE повреждена, будет восстановлена:", existing.reason);
-  }
-
-  try {
-    const src = [process.resourcesPath || "", EXE_DIR, ROOT]
-      .filter(Boolean)
-      .map((r) => path.join(r, "jre"))
-      .find((candidate) => inspectJre(candidate).ok);
-    if (!src) {
-      logger.warn("[java] исправная встроенная JRE не найдена");
-      return "";
-    }
-    if (path.resolve(src) === path.resolve(LOCAL_JRE)) return ""; // dev: уже корень проекта
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const staging = path.join(DATA_DIR, `.jre-stage-${process.pid}`);
-    fs.rmSync(staging, { recursive: true, force: true });
-    fs.cpSync(src, staging, { recursive: true });
-
-    const staged = inspectJre(staging);
-    if (!staged.ok) {
-      fs.rmSync(staging, { recursive: true, force: true });
-      throw new Error("копия встроенной JRE не прошла проверку: " + staged.reason);
-    }
-
-    fs.rmSync(LOCAL_JRE, { recursive: true, force: true });
-    fs.renameSync(staging, LOCAL_JRE);
-    const installed = inspectJre(LOCAL_JRE);
-    if (!installed.ok) throw new Error("закреплённая JRE не прошла проверку: " + installed.reason);
-    logger.log("[java] встроенная JRE закреплена и проверена:", LOCAL_JRE);
-    return installed.javaExe;
-  } catch (err) {
-    logger.warn("[java] не удалось закрепить встроенную JRE:", err.message);
-    return "";
-  }
+  return javaRuntime.ensureStableJre({
+    localJre: LOCAL_JRE,
+    dataDir: DATA_DIR,
+    sourceRoots: [process.resourcesPath || "", EXE_DIR, ROOT],
+    logger
+  });
 }
 
 // Поиск Java 17: 1) явный путь из config.json; 2) закреплённая копия JRE в каталоге данных;
@@ -726,7 +657,7 @@ function resolveJavaPath() {
 
   for (const p of candidates) {
     if (!fs.existsSync(p)) continue;
-    const runtime = inspectJre(path.dirname(path.dirname(p)));
+    const runtime = javaRuntime.inspectJre(path.dirname(path.dirname(p)));
     if (runtime.ok) return runtime.javaExe;
   }
   return "";
