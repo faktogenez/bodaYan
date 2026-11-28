@@ -1,10 +1,10 @@
 {
-  "version": "1.1.6",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.6/bodaYan-Launcher.exe",
-  "sha1": "595c8565ef7fbd8f7df7d272973240b85af46faa",
-  "size": 127497845,
+  "version": "1.1.7",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.7/bodaYan-Launcher.exe",
+  "sha1": "cdd8ae2a623c9877832cb950739c9fef1457ccb9",
+  "size": 127495143,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Исправлена проверка Java при старте Minecraft: для `-version` используется java.exe с выводом версии, а консоль Java при запуске игры скрывается. Сохранены исправления v1.1.4/v1.1.5: JRE закрепляется в %APPDATA%\\bodaYan\\jre, устранена ошибка LOCAL_JRE до инициализации."
+  "notes": "Исправлено восстановление неполной встроенной JRE: лаунчер проверяет lib/jvm.cfg, jvm.dll и запуск java.exe -version. Повреждённая копия в %APPDATA%\\bodaYan\\jre автоматически заменяется проверенной копией из EXE. Сохранены исправления v1.1.5/v1.1.6."
 }

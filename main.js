@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const { pathToFileURL } = require("url");
 const { Client } = require("minecraft-launcher-core");
 const updater = require("./src/updater");
@@ -622,26 +622,73 @@ function javaExeIn(dir) {
   return "";
 }
 
+function inspectJre(root) {
+  const javaExe = javaExeIn(path.join(root, "bin"));
+  if (!javaExe) return { ok: false, reason: "bin/java executable is missing" };
+
+  if (process.platform === "win32") {
+    const required = [
+      path.join(root, "lib", "jvm.cfg"),
+      path.join(root, "lib", "server", "jvm.dll")
+    ];
+    const missing = required.find((file) => !fs.existsSync(file));
+    if (missing) return { ok: false, javaExe, reason: `required runtime file is missing: ${missing}` };
+  }
+
+  const probe = spawnSync(javaExe, ["-version"], {
+    encoding: "utf8",
+    timeout: 15000,
+    windowsHide: true
+  });
+  const output = `${probe.stdout || ""}\n${probe.stderr || ""}`;
+  if (probe.error || probe.status !== 0 || !/version\s+"17\./i.test(output)) {
+    return {
+      ok: false,
+      javaExe,
+      reason: probe.error ? probe.error.message : (output.trim() || `java exited with code ${probe.status}`)
+    };
+  }
+  return { ok: true, javaExe };
+}
+
 // Portable-EXE распаковывается в %TEMP% при каждом запуске. Если антивирус/чистильщик
 // удалит оттуда javaw.exe, Java «пропадёт» уже после старта лаунчера (в отчёте bodaYan:
 // на старте встроенная JRE найдена, при запуске игры — нет). Поэтому один раз копируем
 // встроенную JRE в постоянный каталог данных и далее используем её оттуда.
 function ensureStableJre() {
-  const localBin = path.join(LOCAL_JRE, "bin");
-  const existing = javaExeIn(localBin);
-  if (existing) return existing;
+  const existing = inspectJre(LOCAL_JRE);
+  if (existing.ok) return existing.javaExe;
+  if (existing.javaExe || fs.existsSync(LOCAL_JRE)) {
+    logger.warn("[java] закреплённая JRE повреждена, будет восстановлена:", existing.reason);
+  }
+
   try {
-    const srcRoot = [process.resourcesPath || "", EXE_DIR, ROOT].find(
-      (r) => r && javaExeIn(path.join(r, "jre", "bin"))
-    );
-    if (!srcRoot) return "";
-    const src = path.join(srcRoot, "jre");
+    const src = [process.resourcesPath || "", EXE_DIR, ROOT]
+      .filter(Boolean)
+      .map((r) => path.join(r, "jre"))
+      .find((candidate) => inspectJre(candidate).ok);
+    if (!src) {
+      logger.warn("[java] исправная встроенная JRE не найдена");
+      return "";
+    }
     if (path.resolve(src) === path.resolve(LOCAL_JRE)) return ""; // dev: уже корень проекта
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.cpSync(src, LOCAL_JRE, { recursive: true });
-    const copied = javaExeIn(localBin);
-    if (copied) logger.log("[java] встроенная JRE закреплена в постоянном каталоге:", LOCAL_JRE);
-    return copied;
+    const staging = path.join(DATA_DIR, `.jre-stage-${process.pid}`);
+    fs.rmSync(staging, { recursive: true, force: true });
+    fs.cpSync(src, staging, { recursive: true });
+
+    const staged = inspectJre(staging);
+    if (!staged.ok) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      throw new Error("копия встроенной JRE не прошла проверку: " + staged.reason);
+    }
+
+    fs.rmSync(LOCAL_JRE, { recursive: true, force: true });
+    fs.renameSync(staging, LOCAL_JRE);
+    const installed = inspectJre(LOCAL_JRE);
+    if (!installed.ok) throw new Error("закреплённая JRE не прошла проверку: " + installed.reason);
+    logger.log("[java] встроенная JRE закреплена и проверена:", LOCAL_JRE);
+    return installed.javaExe;
   } catch (err) {
     logger.warn("[java] не удалось закрепить встроенную JRE:", err.message);
     return "";
@@ -678,7 +725,9 @@ function resolveJavaPath() {
       ];
 
   for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
+    if (!fs.existsSync(p)) continue;
+    const runtime = inspectJre(path.dirname(path.dirname(p)));
+    if (runtime.ok) return runtime.javaExe;
   }
   return "";
 }
