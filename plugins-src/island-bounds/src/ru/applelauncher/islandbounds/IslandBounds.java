@@ -52,7 +52,7 @@ public class IslandBounds extends JavaPlugin implements Listener {
     private int displaySeconds = 10;
     private int particleStep = 2;
     private int expectedProtection = 24;
-    private int expectedSpawnProtection = 72;
+    private int expectedSpawnProtection = 24;
     private int minCenterDistance = 72;
     private int expectedIslandY = 64;
     private boolean startupCheck = true;
@@ -84,7 +84,7 @@ public class IslandBounds extends JavaPlugin implements Listener {
         displaySeconds = Math.max(1, getConfig().getInt("display-seconds", 10));
         particleStep = Math.max(1, getConfig().getInt("particle-step", 2));
         expectedProtection = getConfig().getInt("expected.protection-range", 24);
-        expectedSpawnProtection = getConfig().getInt("expected.spawn-protection-range", 72);
+        expectedSpawnProtection = getConfig().getInt("expected.spawn-protection-range", 24);
         minCenterDistance = getConfig().getInt("expected.min-center-distance", 72);
         expectedIslandY = getConfig().getInt("expected.island-height", 64);
         startupCheck = getConfig().getBoolean("startup-check", true);
@@ -324,17 +324,18 @@ public class IslandBounds extends JavaPlugin implements Listener {
             if (other == null || other.isDeleted() || other.getUniqueId().equals(island.getUniqueId())) {
                 continue;
             }
+            // Спавн — центр сетки: его защита равна обычному острову, а первый кольцевой
+            // остров стоит ближе, чем обычный сосед (0.5 по X/Z от центра), поэтому пары
+            // с участием спавна исключаем и из проверки пересечений, и из проверки дистанции.
+            if (island.isSpawn() || other.isSpawn()) {
+                continue;
+            }
             double dx = other.getCenter().getX() - c.getX();
             double dz = other.getCenter().getZ() - c.getZ();
             double d = Math.sqrt(dx * dx + dz * dz);
             if (d < r.nearestDist) {
                 r.nearestDist = d;
                 r.nearestId = other.getUniqueId();
-            }
-            // Спавн получает удвоенный радиус защиты и по проекту перекрывает кольцевые
-            // острова, поэтому пары с участием спавна из проверки пересечений исключаем.
-            if (island.isSpawn() || other.isSpawn()) {
-                continue;
             }
             if (other.getMinProtectedX() <= r.maxX && other.getMaxProtectedX() >= r.minX
                     && other.getMinProtectedZ() <= r.maxZ && other.getMaxProtectedZ() >= r.minZ) {

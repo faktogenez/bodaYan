@@ -17,7 +17,12 @@ $Server    = "C:\Server_Skyblock"
 $Mohist = Join-Path $Server "libraries\com\mohistmc\mohist\1.16.5-754b578e\mohist-1.16.5-754b578e-universal.jar"
 $BentoBox = Join-Path $Server "plugins\BentoBox-1.16.2.jar"
 
-foreach ($f in @($Mohist, $BentoBox)) {
+# Guava нужен для типов BentoBox (island.getMemberSet() -> ImmutableSet).
+$Guava = Get-ChildItem (Join-Path $Server "libraries\com\google\guava\guava\*\guava-*.jar") -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if (-not $Guava) { throw "Не найдена библиотека Guava в $Server\libraries" }
+
+foreach ($f in @($Mohist, $BentoBox, $Guava.FullName)) {
     if (-not (Test-Path $f)) { throw "Не найдена библиотека: $f" }
 }
 
@@ -40,7 +45,7 @@ if (Test-Path $OutDir) { Remove-Item $OutDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 $sources = Get-ChildItem (Join-Path $PluginDir "src") -Recurse -Filter *.java | ForEach-Object { $_.FullName }
-& $javac --release 8 -encoding UTF-8 -Xlint:none -cp "$Mohist;$BentoBox" -d $OutDir $sources
+& $javac --release 8 -encoding UTF-8 -Xlint:none -cp "$Mohist;$BentoBox;$($Guava.FullName)" -d $OutDir $sources
 if ($LASTEXITCODE -ne 0) { throw "Ошибка компиляции (javac exit=$LASTEXITCODE)" }
 
 $JarPath = Join-Path $PluginDir "IslandBounds-1.0.0.jar"
