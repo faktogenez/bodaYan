@@ -1,0 +1,17 @@
+name: VillageGen
+version: 1.0.0
+main: ru.applelauncher.villagegen.VillageGen
+api-version: 1.16
+authors: [AppleLauncher]
+description: Generates the central spawn island and 12 surrounding islands with randomly chosen blueprint types (BentoBox BSkyBlock, grid B1).
+depend: [BentoBox]
+commands:
+  villagegen:
+    description: Village generator admin command
+    aliases: [vgen]
+    permission: villagegen.admin
+    usage: /villagegen <build|info>
+permissions:
+  villagegen.admin:
+    description: Allows generating and inspecting the village layout
+    default: op

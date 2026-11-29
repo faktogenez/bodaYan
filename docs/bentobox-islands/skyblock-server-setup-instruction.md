@@ -157,11 +157,15 @@ force-disable-teleport-safety: true     # было false; при teleport-safety
 
 ### 2.1. Вставка острова-спавна
 
-**Шаг A. Подготовка.** Зайти в мир `bskyblock_world`, включить полёт (иначе игрок провалится в пустоту и позиция вставки сместится):
+**Шаг A. Подготовка.** Зайти в мир `bskyblock_world` — это **отдельный мир BentoBox**, а НЕ главный мир сервера (у этого сервера главный мир называется `VoidWorld 16`). Включить полёт (иначе игрок провалится в пустоту и позиция вставки сместится):
 
 ```text
+# попасть в мир BentoBox (в 1.16.5 работает через /execute in):
+/execute in minecraft:bskyblock_world run tp @s 4 87 0
 /gamemode creative          # или /fly (EssentialsX) — чтобы не падать
 ```
+
+> **КРИТИЧНО (корень ошибок `Overlapping` / `Same owner duplicate`).** `/bsbadmin register` создаёт остров **в мире и в точке, где стоит админ** (`Util.getClosestIsland(player.getLocation())`). Если админ стоит в главном мире (`VoidWorld 16`), остров создаётся там — а это **не** мир SkyBlock (`world-name: bskyblock_world`). В результате появляются ошибки `[BentoBox] Cannot load island. Overlapping: …` + `Location: CraftWorld{name=VoidWorld 16}` + `Same owner duplicate.`, а `spawn_2.schem` оказывается вставленным в пустой главный мир. Остров и спавн обязаны находиться **в мире `bskyblock_world`**.
 
 **Шаг B. Расчёт точки вставки.** Позиция `/tp` рассчитана так, чтобы **bedrock лёг точно в (0, 64, 0)**, а **грунт — на Y = 86**.
 

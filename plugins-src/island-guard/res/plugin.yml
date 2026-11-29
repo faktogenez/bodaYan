@@ -1,0 +1,17 @@
+name: IslandGuard
+version: 1.0.0
+main: ru.applelauncher.islandguard.IslandGuard
+api-version: 1.16
+authors: [AppleLauncher]
+description: Integrity guard for BentoBox islands (phantom-island detection and repair)
+depend: [BentoBox]
+commands:
+  islandguard:
+    description: IslandGuard admin command
+    aliases: [isg]
+    permission: islandguard.admin
+    usage: /isg <check|repair>
+permissions:
+  islandguard.admin:
+    description: Allows checking and repairing island integrity
+    default: op

@@ -1,0 +1,19 @@
+name: IslandBounds
+version: 1.0.0
+main: ru.applelauncher.islandbounds.IslandBounds
+api-version: 1.16
+authors: [AppleLauncher]
+description: Проверка границ и площади острова игрока, визуализация периметра частицами, админ-проверки и логирование.
+depend: [BentoBox]
+commands:
+  isbounds:
+    description: Проверить границы и площадь своего острова
+    aliases: [ib, myisland, bounds]
+    usage: /isbounds
+permissions:
+  islandbounds.use:
+    description: Доступ к проверке границ своего острова
+    default: true
+  islandbounds.admin:
+    description: Полная проверка всех островов и логирование
+    default: op
