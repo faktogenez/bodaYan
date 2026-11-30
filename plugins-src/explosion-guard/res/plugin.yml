@@ -1,0 +1,17 @@
+name: IslandExplosionGuard
+version: 1.0.0
+main: ru.applelauncher.explosionguard.IslandExplosionGuard
+api-version: 1.16
+authors: [AppleLauncher]
+description: Блокирует разрушение блоков взрывами на защищённых территориях BentoBox (спавн, острова).
+depend: [BentoBox]
+commands:
+  explosionguard:
+    description: Управление защитой блоков от взрывов
+    aliases: [ieg, explguard]
+    permission: explosionguard.admin
+    usage: /ieg <status|reload>
+permissions:
+  explosionguard.admin:
+    description: Доступ к управлению IslandExplosionGuard
+    default: op
