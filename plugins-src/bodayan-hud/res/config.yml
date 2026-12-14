@@ -1,116 +1,36 @@
-# BodaYanHud — единый движок островных квестов, рейтинга и управления спавном мобов.
+# BodaYanHud — рейтинг по рубинам, всплывающий попап и управление спавном мобов.
 #
-# Квесты задаются списком quests.list и разбиты на блоки (quests.block-size).
-# Игрок выполняет активный блок; после выполнения всех квестов блока
-# автоматически показывается следующий блок. Квест выполняется в момент,
-# когда предмет в нужном количестве появился в инвентаре игрока.
+# ВНИМАНИЕ: сами КВЕСТЫ хранятся отдельно — в файле quests.yml (это единственный
+# файл, который нужно править для добавления/изменения квестов и наград).
 #
-# Данные хранятся в scoreboard objectives (главный scoreboard):
+# Движок ведёт данные в scoreboard objectives главного scoreboard:
 #   qidx        — индекс первого квеста активного блока (0/3/6/9)
 #   qp<i>       — прогресс квеста i (0..amount)
 #   qd<i>       — флаг завершения квеста i (0/1)
 #   rankplace   — место игрока в рейтинге по рубинам
 #   rubies      — валюта (существующий objective)
 #
-# Интерфейсы читают значения через собственное расширение PlaceholderAPI
-# этого плагина (identifier «bodayanhud»):
-#   %bodayanhud_qslot1%    — строка 1-го слота активного блока (зелёная, если выполнен)
-#   %bodayanhud_qslot2%    — строка 2-го слота активного блока
-#   %bodayanhud_qslot3%    — строка 3-го слота активного блока
-#   %bodayanhud_qblock%    — номер блока «N/M»
-#   %bodayanhud_qall_done% — «true», когда пройдены все квесты
+# Интерфейсы (Sidebar TAB и голограмма DecentHolograms) читают значения через
+# собственное расширение PlaceholderAPI этого плагина (identifier «bodayanhud»):
+#   %bodayanhud_qslot1/2/3%  — строка квеста слота (название + прогресс; зелёная ✔ при выполнении)
+#   %bodayanhud_qrew1/2/3%   — строка награды квеста слота
+#   %bodayanhud_qhint%       — подсказка (только для 1-го блока, иначе пусто)
+#   %bodayanhud_qblock%      — номер блока «N/M»
+#   %bodayanhud_qall_done%   — «true», когда пройдены все квесты
 #
 # ВАЖНО: имена objectives НЕ должны содержать символов «_». Расширение
 # PlaceholderAPI «ScoreboardObjectives» разбирает аргумент по «_», из-за чего
 # прежние имена rank_place / q_done_* давали в сайдбаре «#PNF» (Player Not Found).
 
-quests:
-  # Размер блока — сколько квестов показывается одновременно и выполняется
-  # как единая группа. После прохождения блока открывается следующий.
-  block-size: 3
-
-  # Список квестов (по порядку). Поля:
-  #   id           — идентификатор (латиница в нижнем регистре, без пробелов);
-  #                  используется в ключе достижения bodayanhud:quests/<id>
-  #   label        — отображаемое название
-  #   material     — материал MC 1.16.5 (см. org.bukkit.Material)
-  #   amount       — нужное количество в инвентаре игрока
-  #   reward-rubies — награда в рубинах
-  list:
-    # --- Блок 1 ---
-    - id: workbench
-      label: Верстак
-      material: CRAFTING_TABLE
-      amount: 1
-      reward-rubies: 10
-    - id: cobblestone
-      label: Булыжник
-      material: COBBLESTONE
-      amount: 32
-      reward-rubies: 15
-    - id: gravel
-      label: Гравий
-      material: GRAVEL
-      amount: 16
-      reward-rubies: 25
-    # --- Блок 2 ---
-    - id: oaklog
-      label: Дубовое бревно
-      material: OAK_LOG
-      amount: 16
-      reward-rubies: 15
-    - id: planks
-      label: Дубовые доски
-      material: OAK_PLANKS
-      amount: 32
-      reward-rubies: 20
-    - id: sticks
-      label: Палки
-      material: STICK
-      amount: 16
-      reward-rubies: 20
-    # --- Блок 3 ---
-    - id: dirt
-      label: Земля
-      material: DIRT
-      amount: 32
-      reward-rubies: 15
-    - id: sand
-      label: Песок
-      material: SAND
-      amount: 16
-      reward-rubies: 20
-    - id: cactus
-      label: Кактус
-      material: CACTUS
-      amount: 8
-      reward-rubies: 25
-    # --- Блок 4 ---
-    - id: coal
-      label: Уголь
-      material: COAL
-      amount: 16
-      reward-rubies: 25
-    - id: iron
-      label: Железный слиток
-      material: IRON_INGOT
-      amount: 8
-      reward-rubies: 30
-    - id: gold
-      label: Золотой слиток
-      material: GOLD_INGOT
-      amount: 4
-      reward-rubies: 40
-
-  popup:
-    # Тип всплывающего окна при завершении квеста:
-    #   advancement — «тост»-достижение справа сверху (дефолтное оповещение MC);
-    #   title       — крупный заголовок по центру экрана.
-    type: advancement
-    # Параметры title-попапа (используются только при type: title).
-    fade-in-ticks: 10
-    stay-ticks: 60
-    fade-out-ticks: 20
+popup:
+  # Тип всплывающего окна при завершении квеста:
+  #   advancement — «тост»-достижение справа сверху (дефолтное оповещение MC);
+  #   title       — крупный заголовок по центру экрана.
+  type: advancement
+  # Параметры title-попапа (используются только при type: title).
+  fade-in-ticks: 10
+  stay-ticks: 60
+  fade-out-ticks: 20
 
 rank:
   # Период пересчёта места в рейтинге по рубинам (в секундах). Учитываются
