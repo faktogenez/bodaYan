@@ -1,8 +1,12 @@
 package ru.bodayan.hud;
 
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.advancement.Advancement;
+import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -42,34 +46,53 @@ import java.util.Set;
 /**
  * BodaYanHud — единый движок островных квестов, рейтинга и управления спавном мобов.
  *
- * Единственный источник данных — scoreboard objectives главного scoreboard:
- *   qcb (0..N) — прогресс «Булыжник»  (N = cobblestone.target)
- *   qgr (0..M) — прогресс «Гравий»     (M = gravel.target)
- *   qdonewb / qdonecb / qdonegr — флаги завершения квестов (0/1)
- *   rankplace — место игрока в рейтинге по рубинам
- * Балансы coins/rubies НЕ дублируются: используются существующие objectives.
+ * Квесты задаются списком в config.yml (quests.list) и разбиты на блоки
+ * (quests.block-size, по умолчанию 3). Игрок выполняет активный блок; после
+ * выполнения всех квестов блока показывается следующий блок.
+ *
+ * Персистентность — в scoreboard objectives (главный scoreboard):
+ *   qidx        — индекс первого квеста активного блока (0/3/6/9)
+ *   qp<i>       — прогресс квеста i (0..amount)
+ *   qd<i>       — флаг завершения квеста i (0/1)
+ *   rankplace   — место игрока в рейтинге по рубинам
+ *   rubies      — валюта (существующий objective)
  *
  * ВАЖНО: имена objectives НЕ должны содержать символов «_». Расширение
  * PlaceholderAPI «ScoreboardObjectives» разбирает аргумент по «_», поэтому
- * объективы вида rank_place / q_done_* давали «#PNF» (Player Not Found) и «0».
+ * объективы вида rank_place / q_done_* давали «#PNF» (Player Not Found).
  *
- * Оба интерфейса (голограмма DecentHolograms и сайдбар TAB) читают эти
- * значения через PlaceholderAPI (%objective_scorep_<obj>%) — второй системы
- * учёта не создаётся.
+ * Оба интерфейса (голограмма DecentHolograms и сайдбар TAB) читают значения
+ * через собственное расширение PlaceholderAPI этого плагина (identifier
+ * «bodayanhud») — второй системы учёта не создаётся.
  *
- * Завершение квестов происходит в момент появления предмета квеста в инвентаре
- * игрока (скан инвентаря 1 раз в секунду + события взятия/переноса/крафта).
+ * Завершение квестов — в момент появления предмета квеста в инвентаре игрока
+ * (скан инвентаря 1 раз в секунду + события взятия/переноса/крафта). Попап —
+ * advancement-toast справа сверху (датапак bodayan_quests).
  */
 public class BodaYanHud extends JavaPlugin implements Listener {
 
-    private int targetCobble;
-    private int targetGravel;
-    private int rewardWorkbench;
-    private int rewardCobble;
-    private int rewardGravel;
+    /** Описание одного квеста из config.yml (quests.list). */
+    private static final class Quest {
+        final String id;
+        final String label;
+        final Material material;
+        final int amount;
+        final int reward;
+
+        Quest(String id, String label, Material material, int amount, int reward) {
+            this.id = id;
+            this.label = label;
+            this.material = material;
+            this.amount = amount;
+            this.reward = reward;
+        }
+    }
+
+    private final List<Quest> quests = new ArrayList<>();
+    private int blockSize = 3;
     private long rankIntervalTicks;
 
-    private boolean popupEnabled;
+    private String popupType = "advancement";
     private int popupFadeIn;
     private int popupStay;
     private int popupFadeOut;
@@ -78,6 +101,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private final Set<String> mobWorlds = new HashSet<>();
     private final Set<SpawnReason> mobAllowedReasons = EnumSet.noneOf(SpawnReason.class);
     private File mobLogFile;
+
+    private HudExpansion expansion;
 
     private final SimpleDateFormat timestamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
@@ -90,7 +115,6 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
         mobSpawnBlocked = getConfig().getBoolean("mob-spawn-control.blocked-on-start", false);
 
-        // Периодический скан инвентарей — завершение квестов по факту наличия предмета.
         for (Player p : Bukkit.getOnlinePlayers()) {
             checkPlayer(p);
         }
@@ -100,27 +124,60 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTaskTimer(this, this::updateAllRanks, rankInterval, rankInterval);
         Bukkit.getScheduler().runTaskTimer(this, this::scanInventories, 20L, 20L);
 
-        getLogger().info("BodaYanHud включён. Булыжник=0.." + targetCobble
-                + ", гравий=0.." + targetGravel
-                + "; награды (рубины): верстак=" + rewardWorkbench
-                + ", булыжник=" + rewardCobble + ", гравий=" + rewardGravel
-                + ". Спавн мобов: " + (mobSpawnBlocked ? "ОТКЛЮЧЁН" : "включён") + ".");
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            expansion = new HudExpansion();
+            expansion.register();
+        } else {
+            getLogger().warning("PlaceholderAPI не найден — плейсхолдеры BodaYanHud недоступны.");
+        }
+
+        getLogger().info("BodaYanHud включён. Квестов: " + quests.size()
+                + " (блок=" + blockSize + "). Спавн мобов: "
+                + (mobSpawnBlocked ? "ОТКЛЮЧЁН" : "включён") + ".");
+    }
+
+    @Override
+    public void onDisable() {
+        if (expansion != null) {
+            expansion.unregister();
+            expansion = null;
+        }
     }
 
     private void reloadSettings() {
         reloadConfig();
-        targetCobble = Math.max(1, getConfig().getInt("quests.cobblestone.target", 32));
-        targetGravel = Math.max(1, getConfig().getInt("quests.gravel.target", 16));
-        rewardWorkbench = getConfig().getInt("quests.workbench.reward-rubies", 10);
-        rewardCobble = getConfig().getInt("quests.cobblestone.reward-rubies", 15);
-        rewardGravel = getConfig().getInt("quests.gravel.reward-rubies", 25);
+        blockSize = Math.max(1, getConfig().getInt("quests.block-size", 3));
+
+        quests.clear();
+        for (Map<?, ?> m : getConfig().getMapList("quests.list")) {
+            Object id = m.get("id");
+            Object mat = m.get("material");
+            if (id == null || mat == null) {
+                getLogger().warning("Пропущен квест без id/material: " + m);
+                continue;
+            }
+            Material material;
+            try {
+                material = Material.valueOf(String.valueOf(mat).trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                getLogger().warning("Неизвестный материал квеста '" + id + "': " + mat);
+                continue;
+            }
+            Object label = m.get("label");
+            int amount = Math.max(1, parseInt(m.get("amount"), 1));
+            int reward = parseInt(m.get("reward-rubies"), 0);
+            quests.add(new Quest(String.valueOf(id),
+                    label == null ? String.valueOf(id) : String.valueOf(label),
+                    material, amount, reward));
+        }
+
+        popupType = getConfig().getString("quests.popup.type", "advancement");
+        popupFadeIn = getConfig().getInt("quests.popup.fade-in-ticks", 10);
+        popupStay = getConfig().getInt("quests.popup.stay-ticks", 40);
+        popupFadeOut = getConfig().getInt("quests.popup.fade-out-ticks", 10);
+
         long secs = Math.max(5L, getConfig().getLong("rank.update-interval-seconds", 60L));
         rankIntervalTicks = secs * 20L;
-
-        popupEnabled = getConfig().getBoolean("quests.popup.enabled", true);
-        popupFadeIn = getConfig().getInt("quests.popup.fade-in-ticks", 10);
-        popupStay = getConfig().getInt("quests.popup.stay-ticks", 60);
-        popupFadeOut = getConfig().getInt("quests.popup.fade-out-ticks", 20);
 
         mobWorlds.clear();
         mobWorlds.addAll(getConfig().getStringList("mob-spawn-control.worlds"));
@@ -137,6 +194,17 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         mobLogFile = new File(getDataFolder(), "mob-spawn.log");
     }
 
+    private int parseInt(Object value, int def) {
+        if (value == null) {
+            return def;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
     // ---------------------------------------------------------------- objectives
 
     private Scoreboard mainScoreboard() {
@@ -145,12 +213,21 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
     private void ensureObjectives() {
         Scoreboard sb = mainScoreboard();
-        ensure(sb, "qcb");
-        ensure(sb, "qgr");
-        ensure(sb, "qdonewb");
-        ensure(sb, "qdonecb");
-        ensure(sb, "qdonegr");
         ensure(sb, "rankplace");
+        ensure(sb, "rubies");
+        ensure(sb, "qidx");
+        for (int i = 0; i < quests.size(); i++) {
+            ensure(sb, progressObjective(i));
+            ensure(sb, doneObjective(i));
+        }
+    }
+
+    private String progressObjective(int index) {
+        return "qp" + index;
+    }
+
+    private String doneObjective(int index) {
+        return "qd" + index;
     }
 
     private void ensure(Scoreboard sb, String name) {
@@ -187,39 +264,65 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         }
     }
 
+    /** Индекс первого квеста активного блока (нормализованный). */
+    private int normalizeStart(int raw) {
+        int total = quests.size();
+        if (total == 0) {
+            return 0;
+        }
+        int maxStart = ((total - 1) / blockSize) * blockSize;
+        if (raw < 0) {
+            return 0;
+        }
+        if (raw > maxStart) {
+            return maxStart;
+        }
+        return (raw / blockSize) * blockSize;
+    }
+
+    private boolean blockDone(String name, int start) {
+        for (int i = start; i < start + blockSize && i < quests.size(); i++) {
+            if (score(doneObjective(i), name) != 1) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
-     * Проверяет инвентарь игрока и завершает квесты, предметы которых появились
-     * в нужном количестве. Прогресс квестов «Булыжник»/«Гравий» = число предметов
-     * в инвентаре (с потолком равным цели).
+     * Проверяет инвентарь игрока и завершает квесты активного блока, предметы
+     * которых появились в нужном количестве. Прогресс = число предметов в
+     * инвентаре (с потолком равным цели). Квест остаётся активным, пока цель не
+     * достигнута; после выполнения всего блока активируется следующий.
      */
     private void checkPlayer(Player player) {
-        if (player == null) {
+        if (player == null || quests.isEmpty()) {
             return;
         }
         String name = player.getName();
         PlayerInventory inv = player.getInventory();
+        int start = normalizeStart(score("qidx", name));
 
-        if (score("qdonewb", name) == 0 && countItem(inv, Material.CRAFTING_TABLE) >= 1) {
-            completeQuest(player, "qdonewb", rewardWorkbench, "Верстак");
-        }
-
-        if (score("qdonecb", name) == 0) {
-            int cobble = countItem(inv, Material.COBBLESTONE);
-            if (cobble >= targetCobble) {
-                setScore("qcb", name, targetCobble);
-                completeQuest(player, "qdonecb", rewardCobble, "Булыжник");
+        for (int i = start; i < start + blockSize && i < quests.size(); i++) {
+            Quest q = quests.get(i);
+            if (score(doneObjective(i), name) == 1) {
+                continue;
+            }
+            int count = countItem(inv, q.material);
+            if (count >= q.amount) {
+                setScore(progressObjective(i), name, q.amount);
+                completeQuest(player, i, q);
             } else {
-                setScore("qcb", name, cobble);
+                setScore(progressObjective(i), name, count);
             }
         }
 
-        if (score("qdonegr", name) == 0) {
-            int gravel = countItem(inv, Material.GRAVEL);
-            if (gravel >= targetGravel) {
-                setScore("qgr", name, targetGravel);
-                completeQuest(player, "qdonegr", rewardGravel, "Гравий");
-            } else {
-                setScore("qgr", name, gravel);
+        // Переход к следующему блоку, когда весь активный блок выполнен.
+        int current = normalizeStart(score("qidx", name));
+        if (current == start && blockDone(name, start)) {
+            int next = start + blockSize;
+            if (next < quests.size()) {
+                setScore("qidx", name, next);
             }
         }
     }
@@ -234,26 +337,45 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return total;
     }
 
-    private void completeQuest(Player player, String doneObjective, int rubies, String label) {
+    private void completeQuest(Player player, int index, Quest q) {
         String name = player.getName();
-        setScore(doneObjective, name, 1);
-        if (rubies != 0) {
-            addScore("rubies", name, rubies);
+        setScore(doneObjective(index), name, 1);
+        if (q.reward != 0) {
+            addScore("rubies", name, q.reward);
         }
         addScore("quests_done", name, 1);
-        showQuestComplete(player, label, rubies);
-        getLogger().info("[Quest] " + name + " выполнил квест «" + label + "» (+" + rubies + " рубинов).");
+        showQuestComplete(player, q);
+        getLogger().info("[Quest] " + name + " выполнил квест «" + q.label + "» (+" + q.reward + " рубинов).");
     }
 
-    /** Всплывающее информационное окно (title + subtitle) и подтверждение в чате. */
-    private void showQuestComplete(Player player, String label, int rubies) {
-        if (popupEnabled) {
+    /** Всплывающее окно-подтверждение (advancement-toast) + короткое сообщение в чат. */
+    private void showQuestComplete(Player player, Quest q) {
+        if ("title".equalsIgnoreCase(popupType)) {
             player.sendTitle("§a§l✔ §fКвест выполнен!",
-                    "§e" + label + " §8• §7Награда: §6+" + rubies + " рубинов",
+                    "§e" + q.label + " §8• §7Награда: §6+" + q.reward + " рубинов",
                     popupFadeIn, popupStay, popupFadeOut);
+        } else {
+            grantToast(player, q.id);
         }
-        player.sendMessage("§8[§6Квесты§8] §a§l✔ §fКвест «§e" + label + "§f» выполнен! "
-                + "§7Награда: §6+" + rubies + " рубинов§7.");
+        player.sendMessage("§8[§6Квесты§8] §a§l✔ §fКвест «§e" + q.label + "§f» выполнен! "
+                + "§7Награда: §6+" + q.reward + " рубинов§7.");
+    }
+
+    /** Выдаёт достижение-«тост» справа сверху (датапак bodayan_quests). */
+    private void grantToast(Player player, String questId) {
+        NamespacedKey key = new NamespacedKey(this, "quests/" + questId);
+        Advancement advancement = Bukkit.getAdvancement(key);
+        if (advancement == null) {
+            getLogger().warning("[Quest] Достижение не найдено: " + key
+                    + " — проверьте датапак bodayan_quests (world/datapacks).");
+            return;
+        }
+        AdvancementProgress progress = player.getAdvancementProgress(advancement);
+        if (!progress.isDone()) {
+            for (String criteria : new ArrayList<>(progress.getRemainingCriteria())) {
+                progress.awardCriteria(criteria);
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -375,37 +497,135 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return s.isScoreSet() ? s.getScore() : 0;
     }
 
+    // ---------------------------------------------------------------- placeholder expansion
+
+    private int totalBlocks() {
+        if (quests.isEmpty()) {
+            return 0;
+        }
+        return (quests.size() + blockSize - 1) / blockSize;
+    }
+
+    private String blockLabel(OfflinePlayer player) {
+        if (player == null) {
+            return "";
+        }
+        int start = normalizeStart(score("qidx", player.getName()));
+        return (start / blockSize + 1) + "/" + totalBlocks();
+    }
+
+    private boolean allDone(String name) {
+        for (int i = 0; i < quests.size(); i++) {
+            if (score(doneObjective(i), name) != 1) {
+                return false;
+            }
+        }
+        return !quests.isEmpty();
+    }
+
+    /**
+     * Готовая строка для слота активного блока (1..blockSize): зелёная галочка
+     * для выполненного квеста, серый маркер + прогресс для активного.
+     */
+    private String slotLine(OfflinePlayer player, int slot) {
+        if (player == null) {
+            return "";
+        }
+        String name = player.getName();
+        int start = normalizeStart(score("qidx", name));
+        int idx = start + slot - 1;
+        if (idx < 0 || idx >= quests.size()) {
+            return "";
+        }
+        Quest q = quests.get(idx);
+        if (score(doneObjective(idx), name) == 1) {
+            return "§a✔ " + q.label;
+        }
+        return "§7• " + q.label + " §e" + score(progressObjective(idx), name) + "§7/§e" + q.amount;
+    }
+
+    private final class HudExpansion extends PlaceholderExpansion {
+
+        @Override
+        public String getIdentifier() {
+            return "bodayanhud";
+        }
+
+        @Override
+        public String getAuthor() {
+            return String.join(", ", BodaYanHud.this.getDescription().getAuthors());
+        }
+
+        @Override
+        public String getVersion() {
+            return BodaYanHud.this.getDescription().getVersion();
+        }
+
+        @Override
+        public boolean persist() {
+            return true;
+        }
+
+        @Override
+        public String onRequest(OfflinePlayer player, String params) {
+            if (params == null) {
+                return null;
+            }
+            String p = params.toLowerCase();
+            if (p.equals("qblock")) {
+                return blockLabel(player);
+            }
+            if (p.equals("qall_done")) {
+                return player == null ? "false" : (allDone(player.getName()) ? "true" : "false");
+            }
+            if (p.startsWith("qslot")) {
+                int slot;
+                try {
+                    slot = Integer.parseInt(p.substring(5));
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                if (slot < 1 || slot > blockSize) {
+                    return null;
+                }
+                return slotLine(player, slot);
+            }
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- command
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player> <all|cobble|gravel|workbench>>");
+            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>>");
             return true;
         }
         switch (args[0].toLowerCase()) {
             case "status":
-                sender.sendMessage("§eBodaYanHud §7status");
-                sender.sendMessage("§7Булыжник: 0.." + targetCobble + " (+" + rewardCobble + "♦)");
-                sender.sendMessage("§7Гравий: 0.." + targetGravel + " (+" + rewardGravel + "♦)");
-                sender.sendMessage("§7Верстак: +" + rewardWorkbench + "♦");
+                sender.sendMessage("§eBodaYanHud §7status §8(квестов: " + quests.size()
+                        + ", блок: " + blockSize + ", попап: " + popupType + ")");
                 sender.sendMessage("§7Спавн мобов: " + (mobSpawnBlocked ? "§cОТКЛЮЧЁН" : "§aвключён")
                         + " §8(миры: " + mobWorlds + ")");
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     String n = p.getName();
-                    sender.sendMessage("§7- §f" + n + "§7: монеты=" + score("coins", n)
-                            + ", рубины=" + score("rubies", n)
+                    int start = normalizeStart(score("qidx", n));
+                    sender.sendMessage("§7- §f" + n + "§7: рубины=" + score("rubies", n)
                             + ", место=#" + score("rankplace", n)
-                            + ", верстак=" + score("qdonewb", n)
-                            + ", булыжник=" + score("qcb", n) + "/" + targetCobble
-                            + ", гравий=" + score("qgr", n) + "/" + targetGravel);
+                            + ", блок=" + (start / blockSize + 1) + "/" + totalBlocks());
+                    for (int i = start; i < start + blockSize && i < quests.size(); i++) {
+                        Quest q = quests.get(i);
+                        sender.sendMessage("§8    • " + q.label + ": "
+                                + score(progressObjective(i), n) + "/" + q.amount
+                                + (score(doneObjective(i), n) == 1 ? " §a✔" : ""));
+                    }
                 }
                 return true;
             case "reload":
                 reloadSettings();
                 ensureObjectives();
-                sender.sendMessage("§aBodaYanHud перезагружен. Спавн мобов: "
-                        + (mobSpawnBlocked ? "§cОТКЛЮЧЁН" : "§aвключён") + "§a.");
+                sender.sendMessage("§aBodaYanHud перезагружен. Квестов: " + quests.size() + ".");
                 return true;
             case "rank":
                 updateAllRanks();
@@ -414,24 +634,17 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             case "mobs":
                 return handleMobs(sender, args);
             case "reset":
-                if (args.length < 3) {
-                    sender.sendMessage("§c/bhud reset <player> <all|cobble|gravel|workbench>");
+                if (args.length < 2) {
+                    sender.sendMessage("§c/bhud reset <player>");
                     return true;
                 }
                 String target = args[1];
-                String what = args[2].toLowerCase();
-                if (what.equals("all") || what.equals("cobble")) {
-                    setScore("qcb", target, 0);
-                    setScore("qdonecb", target, 0);
+                setScore("qidx", target, 0);
+                for (int i = 0; i < quests.size(); i++) {
+                    setScore(progressObjective(i), target, 0);
+                    setScore(doneObjective(i), target, 0);
                 }
-                if (what.equals("all") || what.equals("gravel")) {
-                    setScore("qgr", target, 0);
-                    setScore("qdonegr", target, 0);
-                }
-                if (what.equals("all") || what.equals("workbench")) {
-                    setScore("qdonewb", target, 0);
-                }
-                sender.sendMessage("§aСброшено: " + target + " (" + what + ").");
+                sender.sendMessage("§aПрогресс квестов сброшен: " + target + ".");
                 return true;
             default:
                 sender.sendMessage("§cНеизвестная подкоманда: " + args[0]);
