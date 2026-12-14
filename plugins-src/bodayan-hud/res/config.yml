@@ -1,0 +1,60 @@
+# BodaYanHud — единый движок островных квестов, рейтинга и управления спавном мобов.
+#
+# Данные хранятся в scoreboard objectives (главный scoreboard) и читаются
+# голограммой DecentHolograms и сайдбаром TAB через PlaceholderAPI:
+#   %objective_scorep_qcb%       — прогресс «Булыжник» (0..cobblestone.target)
+#   %objective_scorep_qgr%       — прогресс «Гравий»    (0..gravel.target)
+#   %objective_scorep_qdonewb%   — «Верстак» выполнен (0/1)
+#   %objective_scorep_qdonecb%   — «Булыжник» выполнен (0/1)
+#   %objective_scorep_qdonegr%   — «Гравий» выполнен (0/1)
+#   %objective_scorep_rankplace% — место в рейтинге
+#
+# ВАЖНО: имена objectives НЕ должны содержать символов «_». Расширение
+# PlaceholderAPI «ScoreboardObjectives» разбирает аргумент по «_», из-за чего
+# прежние имена rank_place / q_done_* давали в сайдбаре «#PNF» (Player Not Found)
+# и «0». Балансы coins/rubies НЕ дублируются — используются существующие objectives.
+
+quests:
+  workbench:
+    # Награда за квест «Верстак» (появление верстака в инвентаре игрока).
+    reward-rubies: 10
+  cobblestone:
+    # Цель квеста «Булыжник» (количество булыжника в инвентаре игрока).
+    target: 32
+    reward-rubies: 15
+  gravel:
+    # Цель квеста «Гравий» (количество гравия в инвентаре игрока).
+    target: 16
+    reward-rubies: 25
+  popup:
+    # Всплывающее информационное окно (title + subtitle) при завершении квеста.
+    enabled: true
+    fade-in-ticks: 10
+    stay-ticks: 60
+    fade-out-ticks: 20
+
+rank:
+  # Период пересчёта места в рейтинге по рубинам (в секундах). Учитываются
+  # и офлайн-игроки (их сохранённая статистика в scoreboard.dat).
+  update-interval-seconds: 60
+
+mob-spawn-control:
+  # Временное отключение спавна мобов на островах (для тестов квестов).
+  # blocked-on-start — состояние при старте сервера; далее переключается командой
+  # /bhud mobs <on|off|toggle> БЕЗ перезапуска. Каждое переключение пишется
+  # в plugins/BodaYanHud/mob-spawn.log (время, кто, старое→новое состояние).
+  blocked-on-start: false
+  # Миры, в которых действует блокировка (миры островов SkyBlock).
+  worlds:
+    - bskyblock_world
+    - bskyblock_world_nether
+    - bskyblock_world_the_end
+  # Способы появления, которые НЕ блокируются (осознанные действия игрока/админа).
+  allow-reasons:
+    - SPAWNER_EGG
+    - DISPENSE_EGG
+    - BREEDING
+    - BUILD_IRONGOLEM
+    - BUILD_SNOWMAN
+    - BUILD_WITHER
+    - COMMAND
