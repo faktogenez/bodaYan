@@ -632,6 +632,47 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return s.isScoreSet() ? s.getScore() : 0;
     }
 
+    // ---------------------------------------------------------------- число → строка
+
+    /**
+     * Форматирует число для отображения (монеты/рубины) по правилу заказчика:
+     *   • число ≥ 100 000 → сокращение с суффиксом «к» (в тысячах): 100000 → «100к»;
+     *   • число  &lt; 100 000 → разряды разделяются пробелом: 12568 → «12 568».
+     *
+     * Почему НЕ java.text.NumberFormat / String.format("%,d"):
+     *   1) зависят от Locale JVM — на других сборках дают запятую/неразрывный
+     *      пробел, т.е. нестабильный результат (сервер RU/EN — разный вывод);
+     *   2) дороже: DecimalFormat парсит паттерн, создаёт объект и синхронизирован;
+     *   3) правило «≥100000 → к» всё равно требует отдельной ветки.
+     * Ручная группировка детерминирована, потокобезопасна (без общего состояния) и
+     * аллокационно лёгкая: один StringBuilder предрасчитанной ёмкости, O(разрядов).
+     * Метод вызывается в контексте PAPI-запросов (обновление сайдбара ~2 раза/с на
+     * игрока) — стоимости в наносекунды достаточно, кэш не требуется.
+     */
+    private static String formatNumber(long value) {
+        if (value < 0) {
+            return "-" + formatNumber(-value);
+        }
+        if (value >= 100_000L) {
+            return Long.toString(value / 1000L) + "к";
+        }
+        if (value < 1000L) {
+            return Long.toString(value);
+        }
+        String s = Long.toString(value);
+        int n = s.length();
+        StringBuilder sb = new StringBuilder(n + (n - 1) / 3);
+        int head = n % 3;
+        if (head == 0) {
+            head = 3;
+        }
+        sb.append(s, 0, head);
+        for (int i = head; i < n; i += 3) {
+            sb.append(' ').append(s, i, i + 3);
+        }
+        return sb.toString();
+    }
+
     // ---------------------------------------------------------------- placeholder expansion
 
     private int totalBlocks() {
@@ -756,6 +797,12 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             String p = params.toLowerCase(Locale.ROOT);
             if (p.equals("qblock")) {
                 return blockLabel(player);
+            }
+            if (p.equals("coins")) {
+                return player == null ? "0" : formatNumber(score("coins", player.getName()));
+            }
+            if (p.equals("rubies")) {
+                return player == null ? "0" : formatNumber(score("rubies", player.getName()));
             }
             if (p.equals("qhint")) {
                 return hintLine(player);
