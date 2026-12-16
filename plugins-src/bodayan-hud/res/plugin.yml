@@ -10,7 +10,7 @@ commands:
     description: Управление HUD-движком островных квестов
     aliases: [bhud]
     permission: bodayanhud.admin
-    usage: /bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>>
+    usage: /bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]>
 permissions:
   bodayanhud.admin:
     description: Доступ к управлению BodaYanHud

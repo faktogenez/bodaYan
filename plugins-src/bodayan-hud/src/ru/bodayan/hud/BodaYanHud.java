@@ -10,6 +10,7 @@ import org.bukkit.advancement.Advancement;
 import org.bukkit.advancement.AdvancementProgress;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -42,6 +43,7 @@ import java.util.Date;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -77,10 +79,14 @@ import java.util.Set;
  * «bodayanhud») — второй системы учёта не создаётся.
  *
  * Завершение квестов — в момент появления предмета квеста в инвентаре игрока
- * (скан инвентаря 1 раз в секунду + события взятия/переноса/крафта). Попап —
- * advancement-toast справа сверху; файлы достижений плагин создаёт сам из
- * quests.yml (world/datapacks/bodayan_quests) и применяет через reloadData()
- * при /bhud reload.
+ * (скан инвентаря 1 раз в секунду + события взятия/переноса/крафта).
+ *
+ * УВЕДОМЛЕНИЯ о завершении квестов настраиваются отдельно — в файле notify.yml
+ * (единое расширяемое правило на каждый источник: island/fisher/engineer/miller/...).
+ * Типы: toast (плашка-достижение справа сверху), subtitle, title, chat, broadcast,
+ * none. Скрипты CustomNPCs вызывают движок командой /bhud notify &lt;source&gt; &lt;player&gt; [detail].
+ * Датапак достижений-тостов (world/datapacks/bodayan_quests) плагин создаёт сам из
+ * quests.yml и notify.yml и применяет через reloadData() (/bhud reload).
  */
 public class BodaYanHud extends JavaPlugin implements Listener {
 
@@ -108,15 +114,36 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * Унифицированное правило уведомления из notify.yml (секция notifications.&lt;source&gt;).
+     * Позволяет задать тип уведомления и его внешний вид для любого источника квестов
+     * (НПС/островной квест) БЕЗ изменения кода плагина.
+     */
+    private static final class NotifyRule {
+        String source = "";
+        String type = "toast";        // toast | subtitle | title | chat | broadcast | none
+        String tag = "";              // короткая метка в чате, например «Рыбак»
+        String label = "";            // название квеста/задания
+        String icon = "minecraft:paper";
+        String toastDescription = "§e{label}";
+        String titleText = "";
+        String subtitleText = "";
+        int fadeIn;
+        int stay;
+        int fadeOut;
+        boolean global;               // title/subtitle — всем игрокам, а не только сдавшему
+        boolean chatEnabled;          // дополнительное сообщение в чат (по умолчанию выключено)
+        String chatFormat = "§8[§6{tag}§8] §a✔ §f{label} §7— §f{detail}";
+    }
+
     private final List<Quest> quests = new ArrayList<>();
     private File questsFile;
     private int blockSize = 3;
     private long rankIntervalTicks;
 
-    private String popupType = "advancement";
-    private int popupFadeIn;
-    private int popupStay;
-    private int popupFadeOut;
+    private File notifyFile;
+    private String toastTitle = "§a✔ §fКвест выполнен!";
+    private final Map<String, NotifyRule> notifyRules = new LinkedHashMap<>();
 
     private boolean mobSpawnBlocked;
     private final Set<String> mobWorlds = new HashSet<>();
@@ -132,6 +159,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         saveDefaultConfig();
         questsFile = new File(getDataFolder(), "quests.yml");
         saveResource("quests.yml", false);
+        notifyFile = new File(getDataFolder(), "notify.yml");
+        saveResource("notify.yml", false);
 
         reloadSettings();
         ensureObjectives();
@@ -140,6 +169,16 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         mobSpawnBlocked = getConfig().getBoolean("mob-spawn-control.blocked-on-start", false);
 
         generateAdvancements();
+        // Достижения-«тосты» пишутся на диск здесь же; если сервер их ещё не загрузил
+        // (первый запуск после обновления плагина) — подгружаем датапаки сразу,
+        // чтобы плашки работали без второго перезапуска.
+        if (!advancementsLoaded()) {
+            try {
+                Bukkit.reloadData();
+            } catch (Throwable t) {
+                getLogger().warning("reloadData не удался: " + t.getMessage());
+            }
+        }
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             checkPlayer(p);
@@ -210,10 +249,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             quests.add(new Quest(String.valueOf(id), label, material, amount, rubies, xp, commands, rewardLabel));
         }
 
-        popupType = getConfig().getString("popup.type", "advancement");
-        popupFadeIn = getConfig().getInt("popup.fade-in-ticks", 10);
-        popupStay = getConfig().getInt("popup.stay-ticks", 40);
-        popupFadeOut = getConfig().getInt("popup.fade-out-ticks", 10);
+        loadNotify();
 
         long secs = Math.max(5L, getConfig().getLong("rank.update-interval-seconds", 60L));
         rankIntervalTicks = secs * 20L;
@@ -242,6 +278,64 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         } catch (NumberFormatException e) {
             return def;
         }
+    }
+
+    // ---------------------------------------------------------------- notify.yml
+
+    /**
+     * Загружает унифицированные правила уведомлений из notify.yml.
+     * Каждая секция notifications.&lt;source&gt; — отдельное правило; чтобы добавить
+     * нового НПС, достаточно дописать секцию в файл (код плагина не меняется).
+     */
+    private void loadNotify() {
+        notifyRules.clear();
+        YamlConfiguration yn = YamlConfiguration.loadConfiguration(notifyFile);
+        toastTitle = yn.getString("toast-title", "§a✔ §fКвест выполнен!");
+        int defFadeIn = yn.getInt("fade-in-ticks", 10);
+        int defStay = yn.getInt("stay-ticks", 60);
+        int defFadeOut = yn.getInt("fade-out-ticks", 20);
+
+        ConfigurationSection sec = yn.getConfigurationSection("notifications");
+        if (sec == null) {
+            getLogger().warning("notify.yml: секция notifications отсутствует — уведомления отключены.");
+            return;
+        }
+        for (String source : sec.getKeys(false)) {
+            ConfigurationSection s = sec.getConfigurationSection(source);
+            if (s == null) {
+                continue;
+            }
+            NotifyRule r = new NotifyRule();
+            r.source = source;
+            r.type = s.getString("type", "toast").trim().toLowerCase(Locale.ROOT);
+            r.tag = s.getString("tag", source);
+            r.label = s.getString("label", source);
+            r.icon = s.getString("icon", "minecraft:paper");
+            r.toastDescription = s.getString("toast.description", "§e{label}");
+            r.titleText = s.getString("title", "");
+            r.subtitleText = s.getString("subtitle", "");
+            r.fadeIn = s.getInt("fade-in-ticks", defFadeIn);
+            r.stay = s.getInt("stay-ticks", defStay);
+            r.fadeOut = s.getInt("fade-out-ticks", defFadeOut);
+            r.global = s.getBoolean("global", false);
+            r.chatEnabled = s.getBoolean("chat.enabled", false);
+            r.chatFormat = s.getString("chat.format", "§8[§6{tag}§8] §a✔ §f{label} §7— §f{detail}");
+            notifyRules.put(source, r);
+        }
+        getLogger().info("notify.yml: загружено правил — " + notifyRules.size() + ".");
+    }
+
+    /** Подставляет токены {tag}/{label}/{detail}/{reward}/{player} в шаблон. */
+    private String applyTokens(String template, NotifyRule r, String label, String detail, String playerName) {
+        if (template == null) {
+            return "";
+        }
+        return template
+                .replace("{tag}", r == null || r.tag == null ? "" : r.tag)
+                .replace("{label}", label == null ? "" : label)
+                .replace("{detail}", detail == null ? "" : detail)
+                .replace("{reward}", detail == null ? "" : detail)
+                .replace("{player}", playerName == null ? "" : playerName);
     }
 
     // ---------------------------------------------------------------- objectives
@@ -400,25 +494,89 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 + ", xp=" + q.rewardXp + ", команд=" + q.rewardCommands.size() + ").");
     }
 
-    /** Всплывающее окно-подтверждение (advancement-toast) + короткое сообщение в чат. */
+    /**
+     * Уведомление о завершении ОСТРОВНОГО квеста. Тип и внешний вид берутся из
+     * правила notifications.island файла notify.yml (по умолчанию — тост-плашка),
+     * а достижение выбирается по конкретному квесту (иконка/название квеста).
+     */
     private void showQuestComplete(Player player, Quest q) {
-        String reward = rewardText(q);
-        if ("title".equalsIgnoreCase(popupType)) {
-            player.sendTitle("§a§l✔ §fКвест выполнен!",
-                    "§e" + q.label + " §8• §7Награда: " + reward,
-                    popupFadeIn, popupStay, popupFadeOut);
-        } else {
-            grantToast(player, q.id);
+        NotifyRule r = notifyRules.get("island");
+        if (r == null) {
+            r = new NotifyRule();
+            r.source = "island";
+            r.type = "toast";
+            r.tag = "Острова";
+            r.label = q.label;
+            r.toastDescription = "§e{label} §8• §7Награда: {reward}";
         }
-        player.sendMessage("§8[§6Квесты§8] §a§l✔ §fКвест «§e" + q.label + "§f» выполнен! §7Награда: " + reward + "§7.");
+        dispatch(r, player, q.label, rewardText(q), "quests/" + q.id);
+    }
+
+    /** Уведомление о завершении квеста НПС (source — ключ правила в notify.yml). */
+    private void notify(String source, Player target, String detail) {
+        NotifyRule r = notifyRules.get(source);
+        if (r == null) {
+            getLogger().warning("[Notify] Нет правила '" + source + "' в notify.yml — уведомление пропущено.");
+            return;
+        }
+        dispatch(r, target, r.label, detail, "notify/" + source);
+    }
+
+    /**
+     * Единая точка доставки уведомления любого типа. Сюда сводятся все источники,
+     * поэтому добавление нового НПС = только новая секция в notify.yml.
+     *
+     * @param toastPath путь достижения для type: toast (quests/&lt;id&gt; либо notify/&lt;source&gt;)
+     */
+    private void dispatch(NotifyRule r, Player target, String label, String detail, String toastPath) {
+        String playerName = target == null ? "" : target.getName();
+        switch (r.type) {
+            case "toast":
+                if (target != null && toastPath != null) {
+                    grantToast(target, toastPath);
+                }
+                break;
+            case "subtitle":
+            case "title":
+                sendTitle(r, target, label, detail, playerName);
+                break;
+            case "chat":
+                if (target != null) {
+                    target.sendMessage(applyTokens(r.chatFormat, r, label, detail, playerName));
+                }
+                break;
+            case "broadcast":
+                Bukkit.broadcastMessage(applyTokens(r.chatFormat, r, label, detail, playerName));
+                break;
+            default:
+                break; // none
+        }
+        // Дополнительное сообщение в чат (по умолчанию выключено, чтобы не спамить в общий чат).
+        if (r.chatEnabled && target != null
+                && !"chat".equals(r.type) && !"broadcast".equals(r.type)) {
+            target.sendMessage(applyTokens(r.chatFormat, r, label, detail, playerName));
+        }
+    }
+
+    /** Отправляет title/subtitle (глобально либо только сдавшему — по флагу rule.global). */
+    private void sendTitle(NotifyRule r, Player target, String label, String detail, String playerName) {
+        String title = applyTokens(r.titleText, r, label, detail, playerName);
+        String subtitle = applyTokens(r.subtitleText, r, label, detail, playerName);
+        if (r.global) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                p.sendTitle(title, subtitle, r.fadeIn, r.stay, r.fadeOut);
+            }
+        } else if (target != null) {
+            target.sendTitle(title, subtitle, r.fadeIn, r.stay, r.fadeOut);
+        }
     }
 
     /** Выдаёт достижение-«тост» справа сверху (датапак bodayan_quests). */
-    private void grantToast(Player player, String questId) {
-        NamespacedKey key = new NamespacedKey(this, "quests/" + questId);
+    private void grantToast(Player player, String path) {
+        NamespacedKey key = new NamespacedKey(this, path);
         Advancement advancement = Bukkit.getAdvancement(key);
         if (advancement == null) {
-            getLogger().warning("[Quest] Достижение не найдено: " + key
+            getLogger().warning("[Notify] Достижение не найдено: " + key
                     + " — выполните /bhud reload, чтобы плагин создал достижения.");
             return;
         }
@@ -490,35 +648,88 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return p.getProperty("level-name", "world");
     }
 
-    /** Создаёт/обновляет датапак с достижениями-тостами. Возвращает число квестов. */
+    /**
+     * Создаёт/обновляет датапак с достижениями-«тостами». Возвращает число созданных
+     * достижений: по одному на каждый островной квест (quests/&lt;id&gt;) и на каждый
+     * источник с type: toast из notify.yml (notify/&lt;source&gt;).
+     */
     private int generateAdvancements() {
-        if (quests.isEmpty()) {
+        if (quests.isEmpty() && notifyRules.isEmpty()) {
             return 0;
         }
         File root = datapackDir();
-        File dir = new File(root, "data" + File.separator + "bodayanhud"
+        File questsDir = new File(root, "data" + File.separator + "bodayanhud"
                 + File.separator + "advancements" + File.separator + "quests");
-        if (!dir.exists() && !dir.mkdirs()) {
-            getLogger().warning("Не удалось создать каталог достижений: " + dir);
+        File notifyDir = new File(root, "data" + File.separator + "bodayanhud"
+                + File.separator + "advancements" + File.separator + "notify");
+        if (!questsDir.exists() && !questsDir.mkdirs()) {
+            getLogger().warning("Не удалось создать каталог достижений: " + questsDir);
             return 0;
         }
         writeFile(new File(root, "pack.mcmeta"),
                 "{\n  \"pack\": {\n    \"pack_format\": 6,\n"
-                        + "    \"description\": \"bodaYan — тосты-достижения островных квестов\"\n  }\n}\n");
+                        + "    \"description\": \"bodaYan — тосты-уведомления квестов\"\n  }\n}\n");
+
+        int count = 0;
+
+        // Островные квесты: отдельное достижение на квест (своя иконка и текст награды).
+        NotifyRule island = notifyRules.get("island");
         for (Quest q : quests) {
-            writeFile(new File(dir, q.id + ".json"), advancementJson(q));
+            String desc = island != null
+                    ? applyTokens(island.toastDescription, island, q.label, rewardText(q), null)
+                    : "§e" + q.label + " §8• §7Награда: " + rewardText(q);
+            String icon = "minecraft:" + q.material.name().toLowerCase(Locale.ROOT);
+            writeFile(new File(questsDir, q.id + ".json"), advancementJson(desc, icon));
+            count++;
         }
-        return quests.size();
+
+        // Источники-НПС с типом toast: одно достижение на источник (можно добавить
+        // новый НПС правкой только notify.yml).
+        if (!notifyDir.exists() && !notifyDir.mkdirs() && hasNotifyToasts()) {
+            getLogger().warning("Не удалось создать каталог достижений: " + notifyDir);
+        }
+        for (NotifyRule r : notifyRules.values()) {
+            if (!"toast".equals(r.type) || "island".equals(r.source)) {
+                continue;
+            }
+            String desc = applyTokens(r.toastDescription, r, r.label, null, null);
+            writeFile(new File(notifyDir, r.source + ".json"), advancementJson(desc, r.icon));
+            count++;
+        }
+        return count;
     }
 
-    private String advancementJson(Quest q) {
-        String title = "§a✔ §fКвест выполнен!";
-        String desc = "§e" + q.label + " §8• §7Награда: " + rewardText(q);
+    private boolean hasNotifyToasts() {
+        for (NotifyRule r : notifyRules.values()) {
+            if ("toast".equals(r.type) && !"island".equals(r.source)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Проверяет, загружены ли сервером созданные датапаком достижения. */
+    private boolean advancementsLoaded() {
+        for (Quest q : quests) {
+            if (Bukkit.getAdvancement(new NamespacedKey(this, "quests/" + q.id)) == null) {
+                return false;
+            }
+        }
+        for (NotifyRule r : notifyRules.values()) {
+            if ("toast".equals(r.type) && !"island".equals(r.source)
+                    && Bukkit.getAdvancement(new NamespacedKey(this, "notify/" + r.source)) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private String advancementJson(String description, String icon) {
         return "{\n"
                 + "  \"display\": {\n"
-                + "    \"icon\": { \"item\": \"minecraft:" + q.material.name().toLowerCase(Locale.ROOT) + "\" },\n"
-                + "    \"title\": \"" + jsonEscape(title) + "\",\n"
-                + "    \"description\": \"" + jsonEscape(desc) + "\",\n"
+                + "    \"icon\": { \"item\": \"" + icon + "\" },\n"
+                + "    \"title\": \"" + jsonEscape(toastTitle) + "\",\n"
+                + "    \"description\": \"" + jsonEscape(description) + "\",\n"
                 + "    \"frame\": \"goal\",\n"
                 + "    \"show_toast\": true,\n"
                 + "    \"announce_to_chat\": false,\n"
@@ -833,13 +1044,14 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>>");
+            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]>");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "status":
                 sender.sendMessage("§eBodaYanHud §7status §8(квестов: " + quests.size()
-                        + ", блок: " + blockSize + ", попап: " + popupType + ")");
+                        + ", блок: " + blockSize + ", правил уведомлений: " + notifyRules.size() + ")");
+                sender.sendMessage("§7Правила (source→type): " + notifySummary());
                 sender.sendMessage("§7Спавн мобов: " + (mobSpawnBlocked ? "§cОТКЛЮЧЁН" : "§aвключён")
                         + " §8(миры: " + mobWorlds + ")");
                 for (Player p : Bukkit.getOnlinePlayers()) {
@@ -889,10 +1101,62 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 }
                 sender.sendMessage("§aПрогресс квестов сброшен: " + target + ".");
                 return true;
+            case "notify":
+                return handleNotify(sender, args);
             default:
                 sender.sendMessage("§cНеизвестная подкоманда: " + args[0]);
                 return true;
         }
+    }
+
+    /**
+     * /bhud notify &lt;source&gt; &lt;player&gt; [detail] — уведомление о завершении квеста НПС.
+     * Вызывается из скриптов CustomNPCs; тип/вид берутся из notify.yml по ключу source.
+     * Так новые НПС подключаются без правок кода плагина.
+     */
+    private boolean handleNotify(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage("§c/bhud notify <source> <player> [detail]");
+            return true;
+        }
+        String source = args[1];
+        Player target = Bukkit.getPlayerExact(args[2]);
+        if (target == null) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getName().equalsIgnoreCase(args[2])) {
+                    target = p;
+                    break;
+                }
+            }
+        }
+        if (target == null) {
+            sender.sendMessage("§cИгрок не найден: " + args[2]);
+            return true;
+        }
+        StringBuilder detail = new StringBuilder();
+        for (int i = 3; i < args.length; i++) {
+            if (detail.length() > 0) {
+                detail.append(' ');
+            }
+            detail.append(args[i]);
+        }
+        notify(source, target, detail.toString());
+        return true;
+    }
+
+    /** Краткая сводка правил уведомлений для /bhud status. */
+    private String notifySummary() {
+        if (notifyRules.isEmpty()) {
+            return "§cнет";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (NotifyRule r : notifyRules.values()) {
+            if (sb.length() > 0) {
+                sb.append("§7, ");
+            }
+            sb.append("§f").append(r.source).append("§7→§e").append(r.type);
+        }
+        return sb.toString();
     }
 
     private boolean handleMobs(CommandSender sender, String[] args) {
