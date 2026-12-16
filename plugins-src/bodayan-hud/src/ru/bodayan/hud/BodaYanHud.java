@@ -419,14 +419,28 @@ public class BodaYanHud extends JavaPlugin implements Listener {
      * без правки кода: достаточно секции sources.&lt;id&gt; в reputation.yml.
      */
     private int applyReputation(String playerName, String sourceId) {
+        return applyReputation(playerName, sourceId, 1);
+    }
+
+    /**
+     * Как applyReputation(name, id), но начисляет points × multiplier (multiplier ≥ 1).
+     * Кратное начисление позволяет источнику платить ПРОПОРЦИОНАЛЬНО вкладу без правки
+     * кода — например, Мельник платит «очки за каждую порцию сданных ресурсов»:
+     * /bhud rep source &lt;player&gt; &lt;id&gt; &lt;multiplier&gt;. Это ядро борьбы за таблицу лидеров.
+     */
+    private int applyReputation(String playerName, String sourceId, int multiplier) {
         RepSource rs = repSources.get(sourceId);
         if (rs == null || !rs.enabled || rs.points == 0 || playerName == null || playerName.isEmpty()) {
             return 0;
         }
-        addScore(OBJ_REPUTATION, playerName, rs.points);
-        addScore(OBJ_REPTOTAL, playerName, rs.points);
+        if (multiplier < 1) {
+            multiplier = 1;
+        }
+        int total = rs.points * multiplier;
+        addScore(OBJ_REPUTATION, playerName, total);
+        addScore(OBJ_REPTOTAL, playerName, total);
         updateAllRanks();
-        return rs.points;
+        return total;
     }
 
     // ---------------------------------------------------------------- objectives
@@ -1209,7 +1223,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id>|list>>");
+            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id> [множитель]|list>>");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -1314,10 +1328,11 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     }
 
     /**
-     * /bhud rep source &lt;player&gt; &lt;id&gt; — начислить репутацию из источника
-     * reputation.yml (id) указанному игроку. Основной источник — островные квесты
-     * (начисляются плагином автоматически); эта команда подключает НОВЫЕ источники
-     * (например, квесты НПС) без правки кода плагина.
+     * /bhud rep source &lt;player&gt; &lt;id&gt; [множитель] — начислить репутацию из
+     * источника reputation.yml (id) указанному игроку. Основной источник — островные
+     * квесты (начисляются плагином автоматически); эта команда подключает НОВЫЕ
+     * источники (например, квесты НПС) без правки кода плагина. Множитель (≥ 1)
+     * позволяет платить пропорционально (например, Мельник — за каждую порцию вклада).
      * /bhud rep list — показать все источники и их значения.
      */
     private boolean handleRep(CommandSender sender, String[] args) {
@@ -1333,18 +1348,20 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             return true;
         }
         if (args.length < 4 || !args[1].equalsIgnoreCase("source")) {
-            sender.sendMessage("§c/bhud rep source <player> <id>  |  /bhud rep list");
+            sender.sendMessage("§c/bhud rep source <player> <id> [множитель]  |  /bhud rep list");
             return true;
         }
         String playerName = args[2];
         String sourceId = args[3];
+        int multiplier = args.length >= 5 ? Math.max(1, parseInt(args[4], 1)) : 1;
         if (!repSources.containsKey(sourceId)) {
             sender.sendMessage("§cНет источника '" + sourceId + "' в reputation.yml. Список: /bhud rep list");
             return true;
         }
-        int gained = applyReputation(playerName, sourceId);
+        int gained = applyReputation(playerName, sourceId, multiplier);
         sender.sendMessage("§aНачислено " + currencyColor + gained + " " + currencyGenitive
-                + " §a→ §f" + playerName + " §7(источник: " + sourceId + ").");
+                + " §a→ §f" + playerName + " §7(источник: " + sourceId
+                + (multiplier > 1 ? ", ×" + multiplier : "") + ").");
         Player target = Bukkit.getPlayerExact(playerName);
         if (target != null && gained > 0) {
             target.sendMessage(currencyColor + "+" + gained + " " + currencyGenitive + " §7(" + sourceId + ")");

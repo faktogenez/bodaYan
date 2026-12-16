@@ -23,6 +23,7 @@
 | `reptotal` | dummy | **Всего заработано** репутации. Никогда не убывает. **Основа таблицы лидеров.** |
 | `rankplace` | dummy | Место игрока в рейтинге, пересчитывается плагином по `reptotal`. |
 | `coins` | dummy | Монеты (отдельная валюта, не изменилась). |
+| `mill_level` | dummy | Уровень Мельника (фейковый игрок `#lvl`), растёт за каждый завершённый сбор. |
 
 **Почему два счётчика (`reputation` + `reptotal`):** траты уменьшают баланс
 (`reputation`), но не должны понижать место в таблице лидеров — поэтому рейтинг
@@ -82,10 +83,11 @@ quests:
 
 ```yaml
 sources:
-  fisher_quest:     { enabled: true,  points: 10 }
-  engineer_quest:   { enabled: true,  points: 15 }
-  miller_quest:     { enabled: true,  points: 12 }
-  daily_login:      { enabled: false, points: 5 }   # пример выключенного источника
+  fisher_quest:         { enabled: true,  points: 10 }
+  engineer_quest:       { enabled: true,  points: 15 }
+  miller_quest:         { enabled: true,  points: 12 }
+  miller_contribution:  { enabled: true,  points: 2  }   # ×число порций вклада
+  daily_login:          { enabled: false, points: 5 }   # пример выключенного источника
 ```
 
 | Поле | Назначение |
@@ -93,30 +95,37 @@ sources:
 | `enabled` | Вкл/выкл источник (по умолчанию `true`). |
 | `points` | Сколько очков начислять за одно срабатывание. |
 
+> Источник можно начислять **кратно** (пропорционально вкладу) через необязательный
+> множитель: `/bhud rep source <player> <id> <множитель>` (множитель ≥ 1). Так Мельник
+> платит `miller_contribution.points × (вклад / #rep-portion)` — это ядро борьбы за
+> таблицу лидеров. Подробности — в [`NPC_QUESTS.md`](NPC_QUESTS.md), раздел «Мельник».
+
 ### 3.3 Как добавить новый источник (без правки кода)
 
 1. Добавьте секцию `sources.<id>` с полями `points` и `enabled: true`.
 2. Начисляйте его командой из скрипта НПС (или другого места):
 
 ```
-/bhud rep source <player> <id>
+/bhud rep source <player> <id> [множитель]
 ```
 
-Плагин сам увеличит `reputation` + `reptotal` и обновит рейтинг. Список источников и
-их значения — `/bhud rep list`.
+Плагин сам увеличит `reputation` + `reptotal` и обновит рейтинг. Необязательный
+`множитель` (≥ 1) умножает награду — для пропорциональных источников (вклад игрока).
+Список источников и их значения — `/bhud rep list`.
 
 Пример из CustomNPCs-скрипта (ECMAScript/Nashorn):
 
 ```js
-function grantReputation(p, source) {
+function grantReputation(p, source, times) {
     try {
-        return Bukkit.dispatchCommand(
-            Bukkit.getConsoleSender(),
-            "bhud rep source " + p.getName() + " " + source);
+        var cmd = "bhud rep source " + p.getName() + " " + source
+                + (times && times > 1 ? " " + times : "");
+        return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
     } catch (e) { return false; }
 }
 // вызов при завершении квеста:
-grantReputation(p, "fisher_quest");
+grantReputation(p, "fisher_quest");         // фиксированно
+grantReputation(p, "miller_contribution", 3); // ×3 порции (за вклад)
 ```
 
 ---
@@ -127,7 +136,7 @@ grantReputation(p, "fisher_quest");
 
 | Команда | Действие |
 |---------|----------|
-| `/bhud rep source <player> <id>` | Начислить репутацию из источника `id` (из `reputation.yml`). |
+| `/bhud rep source <player> <id> [множитель]` | Начислить репутацию из источника `id` (из `reputation.yml`). Множитель (≥ 1) — для пропорциональных источников. |
 | `/bhud rep list` | Показать все источники и их значения. |
 | `/bhud status` | Показать баланс, всего заработано, место и число источников. |
 | `/bhud reload` | Перечитать конфиги (`reputation.yml`, `quests.yml`, `notify.yml`). |
@@ -210,4 +219,8 @@ item | count | chance | command | coins | reputation | xp
    корректное форматирование (≥100 000 → «Nк»; иначе разряды через пробел).
 5. Завершение квеста Острова → рост обоих счётчиков и обновление `rankplace`.
 6. Квесты НПС (Рыбак/Инженер/Мельник) → начисление по источникам `*_quest`.
-7. Проверить, что исходный objective `rubies` больше не создаётся и не используется.
+7. Пропорциональное начисление: `/bhud rep source <player> miller_contribution 5` →
+   прирост `reputation` и `reptotal` на `5 × points` (по умолчанию 10).
+8. Мельник: завершение серверного сбора → рост objective `mill_level` (уровень) и
+   рост норм следующего сбора на `#tier-growth` % (`/scoreboard players get #lvl mill_level`).
+9. Проверить, что исходный objective `rubies` больше не создаётся и не используется.

@@ -54,9 +54,18 @@ sources:
   engineer_quest:
     enabled: true
     points: 15
+  # Базовая награда Мельника: начисляется КАЖДОМУ участнику серверного сбора.
   miller_quest:
     enabled: true
     points: 12
+  # Пропорциональная награда Мельника: очки за КАЖДУЮ «порцию» вклада (борьба за
+  # таблицу лидеров). Начисляется как points × число порций:
+  #   /bhud rep source <player> miller_contribution <порции>
+  # Размер порции (сколько единиц ресурсов = 1 порция) задаётся в
+  # world/customnpcs/scripts/ecmascript/miller_quests.tsv → директива #rep-portion.
+  miller_contribution:
+    enabled: true
+    points: 2
 
   # --- Пример источника «ежедневное действие» (включите при необходимости). ---
   daily_login:
