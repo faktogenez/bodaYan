@@ -1,0 +1,213 @@
+# Система репутации (экономика квестов Острова и НПС)
+
+> **Назначение:** справочник для команды разработчиков по игровой экономике сервера.
+> Валюта «Рубины» полностью переименована в **очки Репутации**. Документ описывает
+> хранилище данных, настройку названия валюты, расширяемую систему источников
+> заработка и интеграцию с таблицей лидеров.
+>
+> **Главный принцип:** всё, что связано с валютой (название, источники, значения),
+> настраивается в **одном файле** `plugins/BodaYanHud/reputation.yml` — без правки кода
+> плагина и скриптов.
+
+---
+
+## 1. Хранилище данных (scoreboard objectives)
+
+Вся экономика хранится в **объективах главного scoreboard** (не в отдельных БД).
+**Имена объективов — БЕЗ символа `_`** (требование PlaceholderAPI вида
+`%objective_scorep_<obj>%`, иначе плейсхолдер не резолвится).
+
+| Objective | Тип | Назначение |
+|-----------|-----|-----------|
+| `reputation` | dummy | **Текущий баланс** репутации. Убывает при тратах. |
+| `reptotal` | dummy | **Всего заработано** репутации. Никогда не убывает. **Основа таблицы лидеров.** |
+| `rankplace` | dummy | Место игрока в рейтинге, пересчитывается плагином по `reptotal`. |
+| `coins` | dummy | Монеты (отдельная валюта, не изменилась). |
+
+**Почему два счётчика (`reputation` + `reptotal`):** траты уменьшают баланс
+(`reputation`), но не должны понижать место в таблице лидеров — поэтому рейтинг
+строится по накопленному итогу (`reptotal`).
+
+---
+
+## 2. Настройка валюты — `reputation.yml`
+
+Файл лежит в `plugins/BodaYanHud/reputation.yml`. Секция `currency`:
+
+| Ключ | По умолчанию | Назначение |
+|------|--------------|-----------|
+| `name` | `Репутация` | Отображаемое название валюты (сайдбар, голограммы, чат, `/bhud status`). |
+| `genitive` | `репутации` | Родительный падеж для фраз «Начислено N репутации». |
+| `color` | `§6` | Цвет значения валюты в сообщениях. |
+| `reward-text` | `§6+{amount} очков репутации` | Шаблон строки награды. Токены: `{amount}`, `{currency}`, `{genitive}`. |
+
+### Быстрое переименование валюты (без правки кода)
+
+Чтобы переименовать валюту (например «Репутация» → «Влияние»):
+
+1. Измените `currency.name` (и, при желании, `currency.genitive` / `currency.reward-text`).
+2. Выполните `/bhud reload` (или перезапуск сервера).
+
+Название подтянется **автоматически** во всех интерфейсах: сайдбар TAB, голограммы,
+тосты-достижения, чат и `/bhud status`. Код плагина и скрипты НПС **не трогаются** —
+они берут название через конфиг и плейсхолдер `%bodayanhud_currency%`.
+
+> Объективы `reputation` / `reptotal` — это внутренние ключи хранения. Их менять
+> **не нужно** (переименование затрагивает только отображаемый текст).
+
+---
+
+## 3. Источники начисления (расширяемая архитектура)
+
+### 3.1 Основной источник — квесты Острова
+
+Квесты Острова — **главный** источник репутации. Награда задаётся в
+`plugins/BodaYanHud/quests.yml` полем **`reward-reputation`** у каждого квеста:
+
+```yaml
+quests:
+  - id: workbench
+    label: "Верстак"
+    reward-reputation: 10   # очки репутации за выполнение
+```
+
+Плагин при завершении квеста (`completeQuest`) начисляет очки **и** в `reputation`,
+**и** в `reptotal`, затем обновляет рейтинг.
+
+### 3.2 Дополнительные источники — `reputation.yml → sources`
+
+Чтобы игрок мог расти в таблице лидеров постоянно, поддерживаются дополнительные
+источники (квесты НПС, ежедневные действия и т.п.). Каждый источник — секция в
+`reputation.yml`:
+
+```yaml
+sources:
+  fisher_quest:     { enabled: true,  points: 10 }
+  engineer_quest:   { enabled: true,  points: 15 }
+  miller_quest:     { enabled: true,  points: 12 }
+  daily_login:      { enabled: false, points: 5 }   # пример выключенного источника
+```
+
+| Поле | Назначение |
+|------|-----------|
+| `enabled` | Вкл/выкл источник (по умолчанию `true`). |
+| `points` | Сколько очков начислять за одно срабатывание. |
+
+### 3.3 Как добавить новый источник (без правки кода)
+
+1. Добавьте секцию `sources.<id>` с полями `points` и `enabled: true`.
+2. Начисляйте его командой из скрипта НПС (или другого места):
+
+```
+/bhud rep source <player> <id>
+```
+
+Плагин сам увеличит `reputation` + `reptotal` и обновит рейтинг. Список источников и
+их значения — `/bhud rep list`.
+
+Пример из CustomNPCs-скрипта (ECMAScript/Nashorn):
+
+```js
+function grantReputation(p, source) {
+    try {
+        return Bukkit.dispatchCommand(
+            Bukkit.getConsoleSender(),
+            "bhud rep source " + p.getName() + " " + source);
+    } catch (e) { return false; }
+}
+// вызов при завершении квеста:
+grantReputation(p, "fisher_quest");
+```
+
+---
+
+## 4. Команды и плейсхолдеры
+
+### Команды `/bhud`
+
+| Команда | Действие |
+|---------|----------|
+| `/bhud rep source <player> <id>` | Начислить репутацию из источника `id` (из `reputation.yml`). |
+| `/bhud rep list` | Показать все источники и их значения. |
+| `/bhud status` | Показать баланс, всего заработано, место и число источников. |
+| `/bhud reload` | Перечитать конфиги (`reputation.yml`, `quests.yml`, `notify.yml`). |
+
+### PlaceholderAPI (`%bodayanhud_...%`)
+
+| Плейсхолдер | Значение |
+|-------------|----------|
+| `%bodayanhud_reputation%` | Текущий баланс репутации (форматированный). |
+| `%bodayanhud_reptotal%` | Всего заработано репутации (основа рейтинга). |
+| `%bodayanhud_currency%` | Отображаемое название валюты из `currency.name`. |
+
+Используются в сайдбаре TAB: `&c◆ &fРепутация: &c%bodayanhud_reputation%`,
+место — `%objective_scorep_rankplace%`.
+
+---
+
+## 5. Интеграция с таблицей лидеров
+
+- Ранжирование — по **`reptotal`** (общий заработок, не убывает при тратах).
+- Плагин пересчитывает `rankplace` методом `updateAllRanks()` при каждом начислении
+  и по расписанию (период в `config.yml`).
+- Учитываются как онлайн-, так и офлайн-игроки (берутся все записи объектива).
+- Готовые плейсхолдеры для сайдбара/голограмм: `%bodayanhud_reptotal%`,
+  `%objective_scorep_rankplace%`.
+
+---
+
+## 6. Таблицы лута НПС (колонка `reputation`)
+
+Таблицы лута (`fisher_loot.tsv`, `engineer_loot.tsv`, `miller_loot.tsv`) содержат
+7 колонок (разделитель TAB, также распознаётся запятая):
+
+```
+item | count | chance | command | coins | reputation | xp
+```
+
+Колонка `reputation` (бывшая `rubies`) начисляет очки репутации **напрямую**
+(растёт и `reputation`, и `reptotal`). Неиспользуемые поля — `-` или `0`.
+
+---
+
+## 7. Карта изменений (миграция «Рубины» → «Репутация»)
+
+| Что было | Что стало |
+|----------|-----------|
+| objective `rubies` | objective `reputation` + `reptotal` |
+| `quests.yml`: `reward-rubies` | `reward-reputation` |
+| TSV колонка `rubies` | `reputation` |
+| PAPI `%bodayanhud_rubies%` | `%bodayanhud_reputation%` (+ `reptotal`, `currency`) |
+| JS: `addRubies()` | `addReputation()` (пишет в `reputation` + `reptotal`) |
+| JS: источник репутации | `grantReputation(p, "<id>")` → `/bhud rep source` |
+| Датапак `zzz_hud`: `@s rubies N` | `@s reputation N` + `@s reptotal N` |
+
+**Файлы в игре:**
+
+- Плагин: `plugins-src/bodayan-hud/src/ru/bodayan/hud/BodaYanHud.java`,
+  ресурсы `res/reputation.yml`, `res/quests.yml`, `res/config.yml`, `res/plugin.yml`.
+- Сервер: `plugins/BodaYanHud/{reputation.yml,quests.yml,config.yml}`,
+  `plugins/TAB/config.yml`.
+- Скрипты НПС: `world/customnpcs/scripts/ecmascript/{fisher,engineer,miller,seller}_npc.js`
+  и `*_loot.tsv`.
+- Датапак: `world/datapacks/zzz_hud/data/hud/functions/{load,done_island_quest,mill_donate}.mcfunction`.
+- Датапак `bodayan_quests` (advancement-тосты) генерируется плагином при старте и
+  автоматически содержит новую терминологию.
+
+> Исторические бэкапы в `backups/` и файлы `*.backup_*` **не** обновляются — это снимки
+> прошлых версий.
+
+---
+
+## 8. Тестирование
+
+Проверка начисления (после `/bhud reload` или рестарта):
+
+1. `/bhud rep list` — список источников.
+2. `/bhud rep source <player> <id>` — начисление; проверить рост `reputation` и `reptotal`.
+3. `/bhud status` — баланс, всего заработано, место, число источников.
+4. `papi parse <player> %bodayanhud_reputation%` / `%bodayanhud_reptotal%` —
+   корректное форматирование (≥100 000 → «Nк»; иначе разряды через пробел).
+5. Завершение квеста Острова → рост обоих счётчиков и обновление `rankplace`.
+6. Квесты НПС (Рыбак/Инженер/Мельник) → начисление по источникам `*_quest`.
+7. Проверить, что исходный objective `rubies` больше не создаётся и не используется.

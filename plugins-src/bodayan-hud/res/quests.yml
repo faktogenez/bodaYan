@@ -21,13 +21,15 @@ block-size: 3
 #    material        — предмет-требование (Material из Minecraft 1.16.5,
 #                      напр. CRAFTING_TABLE, OAK_LOG, IRON_INGOT).
 #    amount          — сколько предметов нужно собрать.
-#    reward-rubies   — награда в рубинах (число; 0 или не указывать = нет).
+#    reward-reputation — награда в очках репутации (число; 0 или не указывать = нет).
+#                        Островные квесты — ОСНОВНОЙ источник репутации. Название
+#                        валюты настраивается в reputation.yml (currency.name).
 #    reward-xp       — награда в опыте (число; 0 или не указывать = нет).
 #    reward-commands — список команд от имени КОНСОЛИ; %player% заменяется на
 #                      имя игрока. Позволяет выдать ЛЮБЫЕ предметы, в том числе
 #                      модовые (напр. пресса AE), с NBT и любым количеством.
 #    reward-label    — текст награды для голограммы. Если не указан, награда
-#                      показывается автоматически из рубинов/опыта. Указывайте
+#                      показывается автоматически из репутации/опыта. Указывайте
 #                      его, когда награда — предметы из reward-commands,
 #                      напр. reward-label: "&6Пресса AE".
 #
@@ -43,73 +45,73 @@ quests:
     label: Верстак
     material: CRAFTING_TABLE
     amount: 1
-    reward-rubies: 10
+    reward-reputation: 10
 
   - id: cobblestone
     label: Булыжник
     material: COBBLESTONE
     amount: 32
-    reward-rubies: 15
+    reward-reputation: 15
 
   - id: gravel
     label: Гравий
     material: GRAVEL
     amount: 16
-    reward-rubies: 25
+    reward-reputation: 25
 
   # ======================= БЛОК 2 =======================
   - id: oaklog
     label: Дубовое бревно
     material: OAK_LOG
     amount: 16
-    reward-rubies: 15
+    reward-reputation: 15
 
   - id: planks
     label: Дубовые доски
     material: OAK_PLANKS
     amount: 32
-    reward-rubies: 20
+    reward-reputation: 20
 
   - id: sticks
     label: Палки
     material: STICK
     amount: 16
-    reward-rubies: 20
+    reward-reputation: 20
 
   # ======================= БЛОК 3 =======================
   - id: dirt
     label: Земля
     material: DIRT
     amount: 32
-    reward-rubies: 15
+    reward-reputation: 15
 
   - id: sand
     label: Песок
     material: SAND
     amount: 16
-    reward-rubies: 20
+    reward-reputation: 20
 
   - id: cactus
     label: Кактус
     material: CACTUS
     amount: 8
-    reward-rubies: 25
+    reward-reputation: 25
 
   # ======================= БЛОК 4 =======================
   - id: coal
     label: Уголь
     material: COAL
     amount: 16
-    reward-rubies: 25
+    reward-reputation: 25
 
   - id: iron
     label: Железный слиток
     material: IRON_INGOT
     amount: 8
-    reward-rubies: 30
+    reward-reputation: 30
 
   - id: gold
     label: Золотой слиток
     material: GOLD_INGOT
     amount: 4
-    reward-rubies: 40
+    reward-reputation: 40

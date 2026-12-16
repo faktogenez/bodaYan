@@ -59,16 +59,27 @@ import java.util.Set;
  * блоки (quests.block-size, по умолчанию 3). Игрок выполняет активный блок; после
  * выполнения всех квестов блока автоматически открывается следующий блок.
  *
- * Награды: рубины (reward-rubies), опыт (reward-xp) и произвольные предметы через
- * консольные команды (reward-commands, %player% = имя игрока) — это позволяет
+ * Награды: репутация (reward-reputation), опыт (reward-xp) и произвольные предметы
+ * через консольные команды (reward-commands, %player% = имя игрока) — это позволяет
  * выдавать любые предметы, в том числе модовые и с NBT.
+ *
+ * ЭКОНОМИКА РЕПУТАЦИИ (переименование бывшей валюты «рубины») настраивается в
+ * отдельном файле reputation.yml:
+ *   currency.name        — отображаемое название (меняется БЕЗ правки кода: сайдбар,
+ *                          голограммы, тосты, чат, /bhud status берут его отсюда);
+ *   sources.&lt;id&gt;.points — сколько очков начислять за произвольный источник
+ *                          (команда /bhud rep source &lt;player&gt; &lt;id&gt;).
+ * Островные квесты — ОСНОВНОЙ источник: за завершение каждого квеста начисляется
+ * reward-reputation из quests.yml. Новые источники добавляются секцией в
+ * reputation.yml — код плагина не меняется.
  *
  * Персистентность — в scoreboard objectives (главный scoreboard):
  *   qidx        — индекс первого квеста активного блока (0/3/6/9)
  *   qp<i>       — прогресс квеста i (0..amount)
  *   qd<i>       — флаг завершения квеста i (0/1)
- *   rankplace   — место игрока в рейтинге по рубинам
- *   rubies      — валюта (существующий objective)
+ *   rankplace   — место игрока в рейтинге по ВСЕЙ заработанной репутации
+ *   reputation  — текущий баланс репутации (валюта)
+ *   reptotal    — всего заработано репутации (для таблицы лидеров, не убывает)
  *
  * ВАЖНО: имена objectives НЕ должны содержать символов «_». Расширение
  * PlaceholderAPI «ScoreboardObjectives» разбирает аргумент по «_», поэтому
@@ -96,22 +107,33 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         final String label;
         final Material material;
         final int amount;
-        final int rewardRubies;
+        final int rewardReputation;
         final int rewardXp;
         final List<String> rewardCommands;
         final String rewardLabel;
 
         Quest(String id, String label, Material material, int amount,
-              int rewardRubies, int rewardXp, List<String> rewardCommands, String rewardLabel) {
+              int rewardReputation, int rewardXp, List<String> rewardCommands, String rewardLabel) {
             this.id = id;
             this.label = label;
             this.material = material;
             this.amount = amount;
-            this.rewardRubies = rewardRubies;
+            this.rewardReputation = rewardReputation;
             this.rewardXp = rewardXp;
             this.rewardCommands = rewardCommands;
             this.rewardLabel = rewardLabel;
         }
+    }
+
+    /**
+     * Источник начисления репутации из reputation.yml (секция sources.&lt;id&gt;).
+     * Позволяет задать количество очков за произвольное действие БЕЗ правки кода:
+     * новый источник = новая секция в файле.
+     */
+    private static final class RepSource {
+        String id = "";
+        boolean enabled = true;
+        int points;
     }
 
     /**
@@ -145,6 +167,19 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private String toastTitle = "§a✔ §fКвест выполнен!";
     private final Map<String, NotifyRule> notifyRules = new LinkedHashMap<>();
 
+    // --- Экономика репутации (бывш. «рубины»), файл reputation.yml ---
+    /** Технические ключи scoreboard-объективов (без «_» — требование PAPI #PNF). */
+    private static final String OBJ_REPUTATION = "reputation";
+    private static final String OBJ_REPTOTAL = "reptotal";
+    private static final String OBJ_RANK = "rankplace";
+
+    private File reputationFile;
+    private String currencyName = "Репутация";            // отображаемое название валюты
+    private String currencyGenitive = "репутации";        // «награда в репутации»
+    private String currencyColor = "§6";                  // цвет значения валюты
+    private String currencyRewardText = "§6+{amount} очков репутации"; // шаблон строки награды
+    private final Map<String, RepSource> repSources = new LinkedHashMap<>();
+
     private boolean mobSpawnBlocked;
     private final Set<String> mobWorlds = new HashSet<>();
     private final Set<SpawnReason> mobAllowedReasons = EnumSet.noneOf(SpawnReason.class);
@@ -161,6 +196,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         saveResource("quests.yml", false);
         notifyFile = new File(getDataFolder(), "notify.yml");
         saveResource("notify.yml", false);
+        reputationFile = new File(getDataFolder(), "reputation.yml");
+        saveResource("reputation.yml", false);
 
         reloadSettings();
         ensureObjectives();
@@ -233,7 +270,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             Object labelRaw = m.get("label");
             String label = labelRaw == null ? String.valueOf(id) : String.valueOf(labelRaw);
             int amount = Math.max(1, parseInt(m.get("amount"), 1));
-            int rubies = parseInt(m.get("reward-rubies"), 0);
+            int reputation = parseInt(m.get("reward-reputation"), 0);
             int xp = Math.max(0, parseInt(m.get("reward-xp"), 0));
             List<String> commands = new ArrayList<>();
             Object rc = m.get("reward-commands");
@@ -246,10 +283,11 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             Object rl = m.get("reward-label");
             String rewardLabel = rl == null ? null : String.valueOf(rl);
-            quests.add(new Quest(String.valueOf(id), label, material, amount, rubies, xp, commands, rewardLabel));
+            quests.add(new Quest(String.valueOf(id), label, material, amount, reputation, xp, commands, rewardLabel));
         }
 
         loadNotify();
+        loadReputation();
 
         long secs = Math.max(5L, getConfig().getLong("rank.update-interval-seconds", 60L));
         rankIntervalTicks = secs * 20L;
@@ -338,6 +376,59 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 .replace("{player}", playerName == null ? "" : playerName);
     }
 
+    // ---------------------------------------------------------------- reputation.yml
+
+    /**
+     * Загружает экономику репутации из reputation.yml: отображаемое название валюты
+     * (секция currency) и таблицу источников начисления (sources.&lt;id&gt;.points).
+     *
+     * Название валюты берётся отсюда во ВСЕХ интерфейсах (сайдбар/тосты/чат/status),
+     * поэтому для переименования валюты достаточно изменить currency.name — код не
+     * трогается. Новый источник начисления = новая секция sources.&lt;id&gt;.
+     */
+    private void loadReputation() {
+        repSources.clear();
+        YamlConfiguration yr = YamlConfiguration.loadConfiguration(reputationFile);
+        currencyName = yr.getString("currency.name", "Репутация");
+        currencyGenitive = yr.getString("currency.genitive", "репутации");
+        currencyColor = yr.getString("currency.color", "§6");
+        currencyRewardText = yr.getString("currency.reward-text", "§6+{amount} очков репутации");
+
+        ConfigurationSection sec = yr.getConfigurationSection("sources");
+        if (sec != null) {
+            for (String id : sec.getKeys(false)) {
+                ConfigurationSection s = sec.getConfigurationSection(id);
+                if (s == null) {
+                    continue;
+                }
+                RepSource rs = new RepSource();
+                rs.id = id;
+                rs.enabled = s.getBoolean("enabled", true);
+                rs.points = parseInt(s.get("points"), 0);
+                repSources.put(id, rs);
+            }
+        }
+        getLogger().info("reputation.yml: валюта «" + currencyName + "», источников начисления — " + repSources.size() + ".");
+    }
+
+    /**
+     * Начисляет репутацию по идентификатору источника из reputation.yml.
+     * Увеличивает и текущий баланс (reputation), и суммарный заработок (reptotal,
+     * не убывает — основа таблицы лидеров). Возвращает начисленное количество
+     * (0 — источник не найден/выключен). Так новые способы заработка добавляются
+     * без правки кода: достаточно секции sources.&lt;id&gt; в reputation.yml.
+     */
+    private int applyReputation(String playerName, String sourceId) {
+        RepSource rs = repSources.get(sourceId);
+        if (rs == null || !rs.enabled || rs.points == 0 || playerName == null || playerName.isEmpty()) {
+            return 0;
+        }
+        addScore(OBJ_REPUTATION, playerName, rs.points);
+        addScore(OBJ_REPTOTAL, playerName, rs.points);
+        updateAllRanks();
+        return rs.points;
+    }
+
     // ---------------------------------------------------------------- objectives
 
     private Scoreboard mainScoreboard() {
@@ -346,13 +437,59 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
     private void ensureObjectives() {
         Scoreboard sb = mainScoreboard();
-        ensure(sb, "rankplace");
-        ensure(sb, "rubies");
+        ensure(sb, OBJ_RANK);
+        ensure(sb, OBJ_REPUTATION);
+        ensure(sb, OBJ_REPTOTAL);
         ensure(sb, "qidx");
         ensure(sb, "quests_done");
         for (int i = 0; i < quests.size(); i++) {
             ensure(sb, progressObjective(i));
             ensure(sb, doneObjective(i));
+        }
+        removeOrphanQuestObjectives(sb);
+    }
+
+    /**
+     * Удаляет «осиротевшие» objectives прогресса/завершения квестов (qpN/qdN),
+     * индекс которых вышел за пределы текущего списка квестов (например, после
+     * уменьшения числа квестов в quests.yml). Иначе список objectives разрастается
+     * при каждой правке quests.yml и остаётся мусор. Вызывается при enable/reload.
+     */
+    private void removeOrphanQuestObjectives(Scoreboard sb) {
+        int removed = 0;
+        for (Objective o : new ArrayList<>(sb.getObjectives())) {
+            String name = o.getName();
+            if (isQuestObjective(name) && questObjectiveIndex(name) >= quests.size()) {
+                o.unregister();
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            getLogger().info("Удалено осиротевших objectives квестов: " + removed + " (индекс ≥ " + quests.size() + ").");
+        }
+    }
+
+    /** true, если имя — служебный objective квестов вида qpN или qdN (N — цифры). */
+    private static boolean isQuestObjective(String name) {
+        if (name == null || name.length() < 3) {
+            return false;
+        }
+        if (!(name.startsWith("qp") || name.startsWith("qd"))) {
+            return false;
+        }
+        for (int i = 2; i < name.length(); i++) {
+            if (!Character.isDigit(name.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int questObjectiveIndex(String name) {
+        try {
+            return Integer.parseInt(name.substring(2));
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 
@@ -474,8 +611,10 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private void completeQuest(Player player, int index, Quest q) {
         String name = player.getName();
         setScore(doneObjective(index), name, 1);
-        if (q.rewardRubies != 0) {
-            addScore("rubies", name, q.rewardRubies);
+        if (q.rewardReputation != 0) {
+            addScore(OBJ_REPUTATION, name, q.rewardReputation);
+            addScore(OBJ_REPTOTAL, name, q.rewardReputation);
+            updateAllRanks();
         }
         if (q.rewardXp > 0) {
             player.giveExp(q.rewardXp);
@@ -490,7 +629,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
         }
         showQuestComplete(player, q);
-        getLogger().info("[Quest] " + name + " выполнил квест «" + q.label + "» (рубины=" + q.rewardRubies
+        getLogger().info("[Quest] " + name + " выполнил квест «" + q.label + "» (" + currencyName + "=" + q.rewardReputation
                 + ", xp=" + q.rewardXp + ", команд=" + q.rewardCommands.size() + ").");
     }
 
@@ -805,11 +944,13 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
     private void updateAllRanks() {
         Scoreboard sb = mainScoreboard();
-        Objective rankObjective = sb.getObjective("rankplace");
+        Objective rankObjective = sb.getObjective(OBJ_RANK);
         if (rankObjective == null) {
             return;
         }
-        Objective rubies = sb.getObjective("rubies");
+        // Ранжируем по СУММАРНО заработанной репутации (reptotal), а не по текущему
+        // балансу (reputation): траты не должны понижать место в таблице лидеров.
+        Objective total = sb.getObjective(OBJ_REPTOTAL);
 
         Set<String> names = new LinkedHashSet<>();
         for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
@@ -821,7 +962,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
         Map<String, Integer> values = new HashMap<>();
         for (String n : names) {
-            values.put(n, scoreOf(rubies, n));
+            values.put(n, scoreOf(total, n));
         }
 
         List<String> sorted = new ArrayList<>(names);
@@ -837,7 +978,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 place = index;
                 lastValue = value;
             }
-            setScore("rankplace", n, place);
+            setScore(OBJ_RANK, n, place);
         }
     }
 
@@ -852,7 +993,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     // ---------------------------------------------------------------- число → строка
 
     /**
-     * Форматирует число для отображения (монеты/рубины) по правилу заказчика:
+     * Форматирует число для отображения (монеты/репутация) по правилу заказчика:
      *   • число ≥ 100 000 → сокращение с суффиксом «к» (в тысячах): 100000 → «100к»;
      *   • число  &lt; 100 000 → разряды разделяются пробелом: 12568 → «12 568».
      *
@@ -922,8 +1063,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             return q.rewardLabel;
         }
         List<String> parts = new ArrayList<>();
-        if (q.rewardRubies > 0) {
-            parts.add("§6+" + q.rewardRubies + " рубинов");
+        if (q.rewardReputation > 0) {
+            parts.add(rewardAmountText(q.rewardReputation));
         }
         if (q.rewardXp > 0) {
             parts.add("§b+" + q.rewardXp + " опыта");
@@ -932,6 +1073,18 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             return q.rewardCommands.isEmpty() ? "§7—" : "§fпредметы";
         }
         return String.join("§7, ", parts);
+    }
+
+    /**
+     * Строка «+N очков репутации» по шаблону currency.reward-text из reputation.yml.
+     * Токены: {amount}/{currency}/{genitive}. Позволяет менять формулировку и цвет
+     * награды БЕЗ правки кода (например, «{currency}» → «Влияние»).
+     */
+    private String rewardAmountText(int amount) {
+        return currencyRewardText
+                .replace("{amount}", String.valueOf(amount))
+                .replace("{currency}", currencyName)
+                .replace("{genitive}", currencyGenitive);
     }
 
     /** Индекс квеста слота (1..blockSize) в активном блоке, либо -1. */
@@ -1018,8 +1171,14 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             if (p.equals("coins")) {
                 return player == null ? "0" : formatNumber(score("coins", player.getName()));
             }
-            if (p.equals("rubies")) {
-                return player == null ? "0" : formatNumber(score("rubies", player.getName()));
+            if (p.equals("reputation")) {
+                return player == null ? "0" : formatNumber(score(OBJ_REPUTATION, player.getName()));
+            }
+            if (p.equals("reptotal")) {
+                return player == null ? "0" : formatNumber(score(OBJ_REPTOTAL, player.getName()));
+            }
+            if (p.equals("currency")) {
+                return currencyName;
             }
             if (p.equals("qhint")) {
                 return hintLine(player);
@@ -1050,21 +1209,23 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]>");
+            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id>|list>>");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "status":
                 sender.sendMessage("§eBodaYanHud §7status §8(квестов: " + quests.size()
-                        + ", блок: " + blockSize + ", правил уведомлений: " + notifyRules.size() + ")");
+                        + ", блок: " + blockSize + ", правил уведомлений: " + notifyRules.size()
+                        + ", источников " + currencyGenitive + ": " + repSources.size() + ")");
                 sender.sendMessage("§7Правила (source→type): " + notifySummary());
                 sender.sendMessage("§7Спавн мобов: " + (mobSpawnBlocked ? "§cОТКЛЮЧЁН" : "§aвключён")
                         + " §8(миры: " + mobWorlds + ")");
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     String n = p.getName();
                     int start = normalizeStart(score("qidx", n));
-                    sender.sendMessage("§7- §f" + n + "§7: рубины=" + score("rubies", n)
-                            + ", место=#" + score("rankplace", n)
+                    sender.sendMessage("§7- §f" + n + "§7: " + currencyName + "=" + score(OBJ_REPUTATION, n)
+                            + ", всего " + currencyGenitive + "=" + score(OBJ_REPTOTAL, n)
+                            + ", место=#" + score(OBJ_RANK, n)
                             + ", блок=" + (start / blockSize + 1) + "/" + totalBlocks());
                     for (int i = start; i < start + blockSize && i < quests.size(); i++) {
                         Quest q = quests.get(i);
@@ -1109,6 +1270,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 return true;
             case "notify":
                 return handleNotify(sender, args);
+            case "rep":
+                return handleRep(sender, args);
             default:
                 sender.sendMessage("§cНеизвестная подкоманда: " + args[0]);
                 return true;
@@ -1147,6 +1310,45 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             detail.append(args[i]);
         }
         notify(source, target, detail.toString());
+        return true;
+    }
+
+    /**
+     * /bhud rep source &lt;player&gt; &lt;id&gt; — начислить репутацию из источника
+     * reputation.yml (id) указанному игроку. Основной источник — островные квесты
+     * (начисляются плагином автоматически); эта команда подключает НОВЫЕ источники
+     * (например, квесты НПС) без правки кода плагина.
+     * /bhud rep list — показать все источники и их значения.
+     */
+    private boolean handleRep(CommandSender sender, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("list")) {
+            if (repSources.isEmpty()) {
+                sender.sendMessage("§cИсточники " + currencyGenitive + " не заданы в reputation.yml.");
+                return true;
+            }
+            sender.sendMessage("§eИсточники " + currencyGenitive + " (§f" + currencyName + "§e):");
+            for (RepSource rs : repSources.values()) {
+                sender.sendMessage("§7- §f" + rs.id + "§7: " + (rs.enabled ? "§a" + rs.points : "§cвыкл"));
+            }
+            return true;
+        }
+        if (args.length < 4 || !args[1].equalsIgnoreCase("source")) {
+            sender.sendMessage("§c/bhud rep source <player> <id>  |  /bhud rep list");
+            return true;
+        }
+        String playerName = args[2];
+        String sourceId = args[3];
+        if (!repSources.containsKey(sourceId)) {
+            sender.sendMessage("§cНет источника '" + sourceId + "' в reputation.yml. Список: /bhud rep list");
+            return true;
+        }
+        int gained = applyReputation(playerName, sourceId);
+        sender.sendMessage("§aНачислено " + currencyColor + gained + " " + currencyGenitive
+                + " §a→ §f" + playerName + " §7(источник: " + sourceId + ").");
+        Player target = Bukkit.getPlayerExact(playerName);
+        if (target != null && gained > 0) {
+            target.sendMessage(currencyColor + "+" + gained + " " + currencyGenitive + " §7(" + sourceId + ")");
+        }
         return true;
     }
 

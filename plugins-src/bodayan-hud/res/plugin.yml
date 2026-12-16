@@ -3,14 +3,14 @@ version: 1.0.0
 main: ru.bodayan.hud.BodaYanHud
 api-version: 1.16
 authors: [AppleLauncher]
-description: Единый движок островных квестов (список + блоки), награды в рубинах, рейтинг по рубинам, advancement-попап и управление спавном мобов для HUD (Sidebar TAB + DecentHolograms).
+description: Единый движок островных квестов (список + блоки), репутация (настраиваемая валюта), рейтинг по заработанной репутации, advancement-попап и управление спавном мобов для HUD (Sidebar TAB + DecentHolograms).
 softdepend: [PlaceholderAPI]
 commands:
   bodayanhud:
     description: Управление HUD-движком островных квестов
     aliases: [bhud]
     permission: bodayanhud.admin
-    usage: /bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]>
+    usage: /bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id>|list>>
 permissions:
   bodayanhud.admin:
     description: Доступ к управлению BodaYanHud
