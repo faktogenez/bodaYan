@@ -617,21 +617,26 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
     // ---------------------------------------------------------------- advancements (toast)
 
-    /** Каталог датапака достижений (world/datapacks/bodayan_quests). */
+    /**
+     * Каталог датапака достижений (&lt;папка мира&gt;/datapacks/bodayan_quests).
+     *
+     * Путь строится от фактической папки основного мира (World.getWorldFolder()),
+     * потому что на некоторых ядрах (Mohist) Bukkit.getWorldContainer() возвращает
+     * не корень сервера, а саму папку мира — тогда путь «контейнер + имя мира»
+     * давал ошибочную вложенность world/world/datapacks, и сервер датапак не грузил.
+     */
     private File datapackDir() {
-        File container = Bukkit.getWorldContainer();
-        String level = null;
+        File worldFolder = null;
         List<World> worlds = Bukkit.getWorlds();
         if (!worlds.isEmpty()) {
-            level = worlds.get(0).getName();
+            worldFolder = worlds.get(0).getWorldFolder();
         }
-        if (level == null) {
-            level = readLevelName(container);
+        if (worldFolder == null) {
+            File container = Bukkit.getWorldContainer();
+            String level = readLevelName(container);
+            worldFolder = new File(container, level == null || level.isEmpty() ? "world" : level);
         }
-        if (level == null || level.isEmpty()) {
-            level = "world";
-        }
-        return new File(new File(container, level), "datapacks" + File.separator + "bodayan_quests");
+        return new File(worldFolder, "datapacks" + File.separator + "bodayan_quests");
     }
 
     private String readLevelName(File container) {
@@ -696,6 +701,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             writeFile(new File(notifyDir, r.source + ".json"), advancementJson(desc, r.icon));
             count++;
         }
+        getLogger().info("Датапак достижений обновлён: " + root + " (достижений: " + count + ").");
         return count;
     }
 
