@@ -180,6 +180,21 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private String currencyRewardText = "§6+{amount} очков репутации"; // шаблон строки награды
     private final Map<String, RepSource> repSources = new LinkedHashMap<>();
 
+    // --- Балансировка экономики (анти-инфляция), файл economy.yml ---
+    /**
+     * Зеркало множителей баланса для ДАТАПАКОВ и скриптов CustomNPCs: objective
+     * «economy», ключи #eco_&lt;секция&gt;_&lt;ключ&gt; = round(множитель × 1000).
+     * Так эвенты (mcfunction) и НПС (JS) читают множители монет/материалов/цен
+     * из общего runtime-состояния без обращения к YAML.
+     */
+    private static final String OBJ_ECONOMY = "economy";
+    private static final String OBJ_COINS = "coins";
+    private static final String ECON_MIRROR_PREFIX = "#eco_";
+
+    private File economyFile;
+    /** Key «секция.ключ» (например «coins.events») → множитель. */
+    private final Map<String, Double> econMul = new LinkedHashMap<>();
+
     private boolean mobSpawnBlocked;
     private final Set<String> mobWorlds = new HashSet<>();
     private final Set<SpawnReason> mobAllowedReasons = EnumSet.noneOf(SpawnReason.class);
@@ -198,6 +213,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         saveResource("notify.yml", false);
         reputationFile = new File(getDataFolder(), "reputation.yml");
         saveResource("reputation.yml", false);
+        economyFile = new File(getDataFolder(), "economy.yml");
+        saveResource("economy.yml", false);
 
         reloadSettings();
         ensureObjectives();
@@ -288,6 +305,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
         loadNotify();
         loadReputation();
+        loadEconomy();
 
         long secs = Math.max(5L, getConfig().getLong("rank.update-interval-seconds", 60L));
         rankIntervalTicks = secs * 20L;
@@ -411,6 +429,86 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         getLogger().info("reputation.yml: валюта «" + currencyName + "», источников начисления — " + repSources.size() + ".");
     }
 
+    // ---------------------------------------------------------------- economy.yml
+
+    /**
+     * Загружает множители баланса экономики из economy.yml (секция balance.&lt;секция&gt;.&lt;ключ&gt;)
+     * и зеркалирует их в scoreboard objective «economy». Значение по умолчанию — 1.0
+     * (без изменений). Новые секции/ключи добавляются в файл — код править не нужно.
+     */
+    private void loadEconomy() {
+        econMul.clear();
+        // Значения по умолчанию (если файла/ключей нет).
+        defaultEcon("coins", new String[]{"global", "events", "npc_quests", "village_quests", "island_quests"});
+        defaultEcon("items", new String[]{"global", "event_loot", "npc_loot"});
+        defaultEcon("prices", new String[]{"global", "seller"});
+        if (economyFile != null && economyFile.exists()) {
+            YamlConfiguration ye = YamlConfiguration.loadConfiguration(economyFile);
+            ConfigurationSection sec = ye.getConfigurationSection("balance");
+            if (sec != null) {
+                for (String section : sec.getKeys(false)) {
+                    ConfigurationSection s = sec.getConfigurationSection(section);
+                    if (s == null) {
+                        continue;
+                    }
+                    for (String key : s.getKeys(false)) {
+                        double d = s.getDouble(key, Double.NaN);
+                        if (!Double.isNaN(d) && d >= 0) {
+                            econMul.put(section + "." + key, d);
+                        }
+                    }
+                }
+            }
+        }
+        mirrorEconomy();
+        getLogger().info("economy.yml: множителей баланса — " + econMul.size() + ".");
+    }
+
+    private void defaultEcon(String section, String[] keys) {
+        for (String k : keys) {
+            econMul.put(section + "." + k, 1.0);
+        }
+    }
+
+    /** Публикует множители в scoreboard objective «economy» (значение = ×1000). */
+    private void mirrorEconomy() {
+        Scoreboard sb = mainScoreboard();
+        ensure(sb, OBJ_ECONOMY);
+        for (Map.Entry<String, Double> e : econMul.entrySet()) {
+            String entry = ECON_MIRROR_PREFIX + e.getKey().replace('.', '_');
+            setScore(OBJ_ECONOMY, entry, (int) Math.round(e.getValue() * 1000.0));
+        }
+    }
+
+    /** Итоговый множитель категории = global × категория. */
+    private double econMul(String section, String key) {
+        Double g = econMul.get(section + ".global");
+        Double c = econMul.get(section + "." + key);
+        double gv = (g == null) ? 1.0 : g;
+        double cv = (c == null) ? 1.0 : c;
+        return gv * cv;
+    }
+
+    /** Применяет множитель баланса к базовой величине (монеты/материалы/цена). */
+    private int applyEcon(int base, String section, String key) {
+        return (int) Math.round(base * econMul(section, key));
+    }
+
+    private String fmtMul(double v) {
+        return new java.text.DecimalFormat("0.###").format(v);
+    }
+
+    /** Сохраняет один множитель обратно в economy.yml (тонкая настройка из игры). */
+    private void saveEconomy(String path, double value) {
+        try {
+            YamlConfiguration ye = YamlConfiguration.loadConfiguration(economyFile);
+            ye.set("balance." + path, value);
+            ye.save(economyFile);
+        } catch (Exception e) {
+            getLogger().warning("Не удалось сохранить economy.yml: " + e.getMessage());
+        }
+    }
+
     /**
      * Начисляет репутацию по идентификатору источника из reputation.yml.
      * Увеличивает и текущий баланс (reputation), и суммарный заработок (reptotal,
@@ -454,6 +552,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         ensure(sb, OBJ_RANK);
         ensure(sb, OBJ_REPUTATION);
         ensure(sb, OBJ_REPTOTAL);
+        ensure(sb, OBJ_ECONOMY);
+        ensure(sb, OBJ_COINS);
         ensure(sb, "qidx");
         ensure(sb, "quests_done");
         for (int i = 0; i < quests.size(); i++) {
@@ -1223,7 +1323,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id> [множитель]|list>>");
+            sender.sendMessage("§eBodaYanHud §7— §f/bhud <status|reload|rank|mobs <on|off|toggle|status>|reset <player>|notify <source> <player> [detail]|rep <source <player> <id> [множитель]|list>|eco <list|set <секция.ключ> <value>|coins <player> <base> [категория]>>");
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -1232,6 +1332,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                         + ", блок: " + blockSize + ", правил уведомлений: " + notifyRules.size()
                         + ", источников " + currencyGenitive + ": " + repSources.size() + ")");
                 sender.sendMessage("§7Правила (source→type): " + notifySummary());
+                sender.sendMessage("§7Баланс экономики: множителей — " + econMul.size()
+                        + " §8(/bhud eco list)");
                 sender.sendMessage("§7Спавн мобов: " + (mobSpawnBlocked ? "§cОТКЛЮЧЁН" : "§aвключён")
                         + " §8(миры: " + mobWorlds + ")");
                 for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1286,6 +1388,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 return handleNotify(sender, args);
             case "rep":
                 return handleRep(sender, args);
+            case "eco":
+                return handleEco(sender, args);
             default:
                 sender.sendMessage("§cНеизвестная подкоманда: " + args[0]);
                 return true;
@@ -1366,6 +1470,65 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         if (target != null && gained > 0) {
             target.sendMessage(currencyColor + "+" + gained + " " + currencyGenitive + " §7(" + sourceId + ")");
         }
+        return true;
+    }
+
+    /**
+     * /bhud eco — управление слоем балансировки экономики (economy.yml).
+     *   list                                  — показать все множители;
+     *   set &lt;секция.ключ&gt; &lt;value&gt;   — задать множитель (пишет в economy.yml и в scoreboard);
+     *   coins &lt;player&gt; &lt;base&gt; [категория] — выдать монеты с учётом множителя категории
+     *                                          (единая точка выдачи награды монетами для скриптов/датапаков).
+     */
+    private boolean handleEco(CommandSender sender, String[] args) {
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            sender.sendMessage("§eМножители баланса экономики §7(1.0 = без изменений):");
+            for (Map.Entry<String, Double> e : econMul.entrySet()) {
+                sender.sendMessage("§7- §f" + e.getKey() + " §7= §a" + fmtMul(e.getValue())
+                        + " §8(#eco_" + e.getKey().replace('.', '_') + "=" + Math.round(e.getValue() * 1000) + ")");
+            }
+            sender.sendMessage("§7Правка: §f/bhud eco set <секция.ключ> <значение>");
+            sender.sendMessage("§7Выдача монет: §f/bhud eco coins <player> <base> [категория] §7(категория = events|npc_quests|village_quests|island_quests)");
+            return true;
+        }
+        String sub = args[1].toLowerCase(Locale.ROOT);
+        if (sub.equals("set")) {
+            if (args.length < 4) {
+                sender.sendMessage("§c/bhud eco set <секция.ключ> <значение>");
+                return true;
+            }
+            String path = args[2];
+            double val;
+            try {
+                val = Double.parseDouble(args[3].replace(',', '.'));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("§cНеверное значение: " + args[3]);
+                return true;
+            }
+            if (val < 0) {
+                val = 0;
+            }
+            econMul.put(path, val);
+            saveEconomy(path, val);
+            mirrorEconomy();
+            sender.sendMessage("§aМножитель §f" + path + " §a= §f" + fmtMul(val) + " §7(применён и сохранён).");
+            return true;
+        }
+        if (sub.equals("coins")) {
+            if (args.length < 4) {
+                sender.sendMessage("§c/bhud eco coins <player> <base> [категория]");
+                return true;
+            }
+            String playerName = args[2];
+            int base = parseInt(args[3], 0);
+            String category = args.length >= 5 ? args[4] : "events";
+            int amount = applyEcon(base, "coins", category);
+            addScore(OBJ_COINS, playerName, amount);
+            sender.sendMessage("§aМонеты: §f" + playerName + " §a+§f" + amount
+                    + " §7(база " + base + " × " + fmtMul(econMul("coins", category)) + ", категория " + category + ")");
+            return true;
+        }
+        sender.sendMessage("§c/bhud eco <list|set <секция.ключ> <значение>|coins <player> <base> [категория]>");
         return true;
     }
 

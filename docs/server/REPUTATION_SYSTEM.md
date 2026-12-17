@@ -83,8 +83,7 @@ quests:
 
 ```yaml
 sources:
-  fisher_quest:         { enabled: true,  points: 10 }
-  engineer_quest:       { enabled: true,  points: 15 }
+  npc_loot:             { enabled: true,  points: 1  }   # квесты Рыбака/Инженера: очки = множитель = значение из колонки reputation TSV
   miller_quest:         { enabled: true,  points: 12 }
   miller_contribution:  { enabled: true,  points: 2  }   # ×число порций вклада
   daily_login:          { enabled: false, points: 5 }   # пример выключенного источника
@@ -95,6 +94,12 @@ sources:
 | `enabled` | Вкл/выкл источник (по умолчанию `true`). |
 | `points` | Сколько очков начислять за одно срабатывание. |
 
+> **Квесты Рыбака и Инженера** начисляют репутацию через **единый источник `npc_loot`**
+> (`points: 1`), а точное число очков берётся из **колонки `reputation`** таблицы лута
+> (`fisher_loot.tsv` → +10, `engineer_loot.tsv` → +15) и передаётся **множителем** команды
+> `/bhud rep source <player> npc_loot <amount>`. Так значение задаётся в одном месте (TSV),
+> и его не нужно дублировать в `reputation.yml`.
+>
 > Источник можно начислять **кратно** (пропорционально вкладу) через необязательный
 > множитель: `/bhud rep source <player> <id> <множитель>` (множитель ≥ 1). Так Мельник
 > платит `miller_contribution.points × (вклад / #rep-portion)` — это ядро борьбы за
@@ -123,9 +128,9 @@ function grantReputation(p, source, times) {
         return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
     } catch (e) { return false; }
 }
-// вызов при завершении квеста:
-grantReputation(p, "fisher_quest");         // фиксированно
-grantReputation(p, "miller_contribution", 3); // ×3 порции (за вклад)
+// вызов при завершении квеста НПС (значение очков = колонка reputation в TSV):
+addReputation(p, sumLootReputation(LOOT_FILE));  // → /bhud rep source <player> npc_loot <amount>
+addReputation(p, 3);                             // ×3 порции (за вклад, напр. Мельник → miller_contribution)
 ```
 
 ---
@@ -174,8 +179,11 @@ grantReputation(p, "miller_contribution", 3); // ×3 порции (за вкла
 item | count | chance | command | coins | reputation | xp
 ```
 
-Колонка `reputation` (бывшая `rubies`) начисляет очки репутации **напрямую**
-(растёт и `reputation`, и `reptotal`). Неиспользуемые поля — `-` или `0`.
+Колонка `reputation` (бывшая `rubies`) задаёт **точное число очков репутации** за сдачу.
+У Рыбака и Инженера оно начисляется через **единый источник `npc_loot`** (это значение
+передаётся множителем в `/bhud rep source <player> npc_loot <amount>`), поэтому
+`reputation.yml` хранит только сам источник (`points: 1`), а числа живут в TSV.
+Начисление растёт и `reputation`, и `reptotal`. Неиспользуемые поля — `-` или `0`.
 
 ---
 
@@ -188,7 +196,7 @@ item | count | chance | command | coins | reputation | xp
 | TSV колонка `rubies` | `reputation` |
 | PAPI `%bodayanhud_rubies%` | `%bodayanhud_reputation%` (+ `reptotal`, `currency`) |
 | JS: `addRubies()` | `addReputation()` (пишет в `reputation` + `reptotal`) |
-| JS: источник репутации | `grantReputation(p, "<id>")` → `/bhud rep source` |
+| JS: источник репутации | `grantReputation(p, "<id>")` → `/bhud rep source <player> npc_loot <amount из TSV>` |
 | Датапак `zzz_hud`: `@s rubies N` | `@s reputation N` + `@s reptotal N` |
 
 **Файлы в игре:**
@@ -218,7 +226,7 @@ item | count | chance | command | coins | reputation | xp
 4. `papi parse <player> %bodayanhud_reputation%` / `%bodayanhud_reptotal%` —
    корректное форматирование (≥100 000 → «Nк»; иначе разряды через пробел).
 5. Завершение квеста Острова → рост обоих счётчиков и обновление `rankplace`.
-6. Квесты НПС (Рыбак/Инженер/Мельник) → начисление по источникам `*_quest`.
+6. Квесты НПС (Рыбак/Инженер) → начисление через источник `npc_loot` на значение из колонки `reputation` TSV (Рыбак +10, Инженер +15); Мельник → `miller_quest` + `miller_contribution`.
 7. Пропорциональное начисление: `/bhud rep source <player> miller_contribution 5` →
    прирост `reputation` и `reptotal` на `5 × points` (по умолчанию 10).
 8. Мельник: завершение серверного сбора → рост objective `mill_level` (уровень) и
