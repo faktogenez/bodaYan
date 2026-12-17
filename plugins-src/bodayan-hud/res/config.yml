@@ -23,6 +23,9 @@
 #   %bodayanhud_coins%       — монеты игрока (objective coins) с форматированием числа
 #   %bodayanhud_reputation%  — текущий баланс репутации (objective reputation)
 #   %bodayanhud_reptotal%    — всего заработано репутации (objective reptotal)
+#   %bodayanhud_rankplace%   — место игрока в рейтинге (objective rankplace)
+#   %bodayanhud_topname<N>%  — имя игрока на месте N таблицы лидеров (N = 1..rank.top-size)
+#   %bodayanhud_topvalue<N>% — заработанная репутация игрока на месте N (с форматированием)
 #   %bodayanhud_currency%    — отображаемое название валюты из reputation.yml
 #
 # Форматирование чисел (монеты/репутация): число ≥ 100 000 → «Nк» (тысячи),
@@ -39,6 +42,8 @@ rank:
   # Период пересчёта места в рейтинге по ВСЕЙ заработанной репутации (в секундах).
   # Учитываются и офлайн-игроки (их сохранённая статистика в scoreboard.dat).
   update-interval-seconds: 60
+  # Сколько первых мест выводить в таблице лидеров (плейсхолдеры topname<N>/topvalue<N>).
+  top-size: 5
 
 mob-spawn-control:
   # Временное отключение спавна мобов на островах (для тестов квестов).

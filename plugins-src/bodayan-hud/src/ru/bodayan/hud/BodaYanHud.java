@@ -39,6 +39,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -162,6 +163,14 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private File questsFile;
     private int blockSize = 3;
     private long rankIntervalTicks;
+    /** Сколько первых мест показывать в таблице лидеров (config.yml: rank.top-size). */
+    private int topSize = 5;
+    /**
+     * Снимок ТОП-N по ВСЕЙ заработанной репутации (reptotal) для голограммы-таблицы
+     * лидеров. Пересчитывается в updateAllRanks() на главном потоке и читается из
+     * PAPI-запросов (тоже главный поток); volatile — один неизменяемый список.
+     */
+    private volatile List<LeaderEntry> topEntries = Collections.emptyList();
 
     private File notifyFile;
     private String toastTitle = "§a✔ §fКвест выполнен!";
@@ -309,6 +318,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
         long secs = Math.max(5L, getConfig().getLong("rank.update-interval-seconds", 60L));
         rankIntervalTicks = secs * 20L;
+        topSize = (int) Math.max(1L, getConfig().getLong("rank.top-size", 5L));
 
         mobWorlds.clear();
         mobWorlds.addAll(getConfig().getStringList("mob-spawn-control.worlds"));
@@ -1056,6 +1066,17 @@ public class BodaYanHud extends JavaPlugin implements Listener {
 
     // ---------------------------------------------------------------- rank
 
+    /** Запись таблицы лидеров: имя игрока и вся заработанная им репутация (reptotal). */
+    private static final class LeaderEntry {
+        final String name;
+        final int value;
+
+        LeaderEntry(String name, int value) {
+            this.name = name;
+            this.value = value;
+        }
+    }
+
     private void updateAllRanks() {
         Scoreboard sb = mainScoreboard();
         Objective rankObjective = sb.getObjective(OBJ_RANK);
@@ -1094,6 +1115,22 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             setScore(OBJ_RANK, n, place);
         }
+
+        // Снимок ТОП-N для голограммы-таблицы лидеров. Учитываем только игроков
+        // с ненулевым итогом: список отсортирован по убыванию, поэтому на первом
+        // же нуле можно остановиться (дальше все значения тоже ≤ 0).
+        List<LeaderEntry> top = new ArrayList<>();
+        for (String n : sorted) {
+            if (top.size() >= topSize) {
+                break;
+            }
+            int value = values.get(n);
+            if (value <= 0) {
+                break;
+            }
+            top.add(new LeaderEntry(n, value));
+        }
+        topEntries = top;
     }
 
     private int scoreOf(Objective o, String entry) {
@@ -1290,6 +1327,27 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             if (p.equals("reptotal")) {
                 return player == null ? "0" : formatNumber(score(OBJ_REPTOTAL, player.getName()));
+            }
+            if (p.equals("rankplace")) {
+                // Место игрока по ВСЕЙ заработанной репутации (objective rankplace).
+                return player == null ? "" : String.valueOf(score(OBJ_RANK, player.getName()));
+            }
+            if (p.startsWith("topname") || p.startsWith("topvalue")) {
+                // Участник ТОП-N: %bodayanhud_topname<N>% — имя, %bodayanhud_topvalue<N>% — сумма.
+                boolean wantValue = p.startsWith("topvalue");
+                int prefixLen = wantValue ? 8 : 7; // "topvalue" = 8, "topname" = 7
+                int n;
+                try {
+                    n = Integer.parseInt(p.substring(prefixLen));
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                List<LeaderEntry> snap = topEntries;
+                if (n < 1 || n > snap.size()) {
+                    return "";
+                }
+                LeaderEntry entry = snap.get(n - 1);
+                return wantValue ? formatNumber(entry.value) : entry.name;
             }
             if (p.equals("currency")) {
                 return currencyName;

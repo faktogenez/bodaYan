@@ -152,10 +152,14 @@ addReputation(p, 3);                             // ×3 порции (за вк�
 |-------------|----------|
 | `%bodayanhud_reputation%` | Текущий баланс репутации (форматированный). |
 | `%bodayanhud_reptotal%` | Всего заработано репутации (основа рейтинга). |
+| `%bodayanhud_rankplace%` | Место игрока в рейтинге (objective `rankplace`). |
+| `%bodayanhud_topname<N>%` | Имя игрока на месте N таблицы лидеров (N = 1..`rank.top-size`). |
+| `%bodayanhud_topvalue<N>%` | Заработанная репутация игрока на месте N (форматированная). |
 | `%bodayanhud_currency%` | Отображаемое название валюты из `currency.name`. |
 
 Используются в сайдбаре TAB: `&c◆ &fРепутация: &c%bodayanhud_reputation%`,
-место — `%objective_scorep_rankplace%`.
+место — `%objective_scorep_rankplace%`; в голограмме-таблице лидеров — `topname<N>`/
+`topvalue<N>` (+ своё место: `rankplace`/`reptotal`).
 
 ---
 
@@ -167,6 +171,20 @@ addReputation(p, 3);                             // ×3 порции (за вк�
 - Учитываются как онлайн-, так и офлайн-игроки (берутся все записи объектива).
 - Готовые плейсхолдеры для сайдбара/голограмм: `%bodayanhud_reptotal%`,
   `%objective_scorep_rankplace%`.
+
+### 5.1 Голограмма-таблица лидеров (ТОП-N)
+
+Реализована **голограмма DecentHolograms** со снимком ТОП-N по `reptotal`.
+
+- Файл: `plugins/DecentHolograms/holograms/leaderboard.yml` (мир `bskyblock_world`,
+  точка `5, 91, 0.5`).
+- Снимок ТОП-N строится в `updateAllRanks()` на главном потоке (список неизменяемый,
+  усекается на первом игроке с итогом ≤ 0) и отдаётся через плейсхолдеры
+  `%bodayanhud_topname<N>%` / `%bodayanhud_topvalue<N>%`.
+- Размер списка — `config.yml → rank.top-size` (по умолчанию **5**).
+- Нижняя строка голограммы показывает **своё место и итог** игрока
+  (`%bodayanhud_rankplace%` / `%bodayanhud_reptotal%`); как и голограмма квестов
+  Острова, DH разбирает плейсхолдеры отдельно для каждого зрителя.
 
 ---
 
