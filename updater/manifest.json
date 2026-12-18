@@ -170,12 +170,6 @@
       "size": 543686
     },
     {
-      "path": "mods/WorldEdit-CUI-FE3-1.16.5-3.0.9.jar",
-      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__WorldEdit-CUI-FE3-1.16.5-3.0.9.jar",
-      "sha1": "6df0a9e0487ff164c10639f636a1e072ebaedb64",
-      "size": 869842
-    },
-    {
       "path": "mods/worldedit-mod-7.2.5-1.16.5-fabric-forge.jar",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__worldedit-mod-7.2.5-1.16.5-fabric-forge.jar",
       "sha1": "9524fbe78c31228f80730313df3abbc7bfebc77c",

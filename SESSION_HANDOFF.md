@@ -8,9 +8,11 @@
 
 ---
 
-## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-12-17) — читать первым
+## 0. ТЕКУЩАЯ ТОЧКА ОСТАНОВКИ (2026-12-19) — читать первым
 
-**САМОЕ СВЕЖЕЕ (ч.21: текстуры GUI-панелей NPC раздаются всем игрокам, 2026-12-17, ✅ ВЫПОЛНЕНО/ОПУБЛИКОВАНО):** текстуры панелей `customnpcs:textures/gui/panel_fisher|engineer|miller.png` раньше были только в личном ресурспаке владельца (`resourcepacks/CNPC-GUI` + `options.txt`). Теперь они лежат в клиентской папке CustomNPCs **`customnpcs/assets/customnpcs/textures/gui/`** — мод сам монтирует эту папку как ресурспак (`AssetsFinder` + `DelegatingResourcePackMixin`, есть `pack.mcmeta`), а папка `customnpcs` уже входит в раздачу лаунчера (`gen-manifest.js → INCLUDE_DIRS = ["mods","customnpcs"]`). Исходники (PNG) закоммичены в **`client-assets/customnpcs/assets/customnpcs/textures/gui/`**; `updater/manifest.json` пересобран (**47 → 51** файл), релиз **`modpack-v2`** пересоздан (52 ассета). Игроки получат текстуры автоматически при следующем запуске лаунчера, без правки `options.txt` и без серверного ресурспака. Детали — раздел 11, «ч.21».
+**САМОЕ СВЕЖЕЕ (ч.22: лут «Золотой жилы» = руды; пересборка модпака без WorldEdit-CUI и дубликата CustomNPCs, 2026-12-19, ✅ ВЫПОЛНЕНО/ОПУБЛИКОВАНО):** (1) **Правило «слитки в Рыбалке, руды в Жиле»** — в таблице `gold_rush:mining_bonus` (`C:\Server_Skyblock\world\datapacks\zzz_gold_rush\data\gold_rush\loot_tables\mining_bonus.json`) 8 слитков/готовых предметов (`ingot_tin/lead/nickel`, `create:zinc_ingot/brass_ingot`, `mekanism:ingot_osmium/steel/refined_obsidian`) заменены на **рудные чанки** ex nihilo (`chunk_tin/lead/nickel/zinc/copper/osmium/iron`); JSON провалидирован, ни одного `ingot` в пуле не осталось, датапак перезагружен через RCON (`reload` → «Reload complete.»). (Эвент «Великий поклёв» слитков и не содержал — нарушения не было.) (2) **Модпак пересобран:** клиентский мод `WorldEdit-CUI-FE3-1.16.5-3.0.9.jar` (главный подозреваемый по оверлею/метке `[1.1]` рядом с WorldEdit) удалён из клиента `%APPDATA%\bodaYan\minecraft\game\mods` и из источника раздачи `c:\Users\LEO\AppleLauncher\minecraft\game\mods`; дубликат `CustomNPCs-1.16.5-BRP-0.0.27.jar` удалён из клиента (в раздаче остался единственный `CustomNPCs-1.16.5.20220515.jar`). `updater/manifest.json` пересобран (**51 → 50** файлов), релиз **`modpack-v2`** пересоздан (**51** ассет; ассетов WorldEdit-CUI/BRP нет). ⚠️ **Важно:** `src/updater.js → runUpdate()` только **докачивает/обновляет** файлы и **НЕ удаляет** отсутствующие в манифесте — поэтому у уже установленных клиентов WorldEdit-CUI/дубликат CustomNPCs автоматически **не** исчезнут (клиент владельца очищен вручную). При необходимости — добавить в манифест список «устаревших» файлов и авто-удаление. Детали — раздел 11, «ч.22».
+
+**ПРЕДЫДУЩЕЕ (ч.21: текстуры GUI-панелей NPC раздаются всем игрокам, 2026-12-17, ✅ ВЫПОЛНЕНО/ОПУБЛИКОВАНО):** текстуры панелей `customnpcs:textures/gui/panel_fisher|engineer|miller.png` раньше были только в личном ресурспаке владельца (`resourcepacks/CNPC-GUI` + `options.txt`). Теперь они лежат в клиентской папке CustomNPCs **`customnpcs/assets/customnpcs/textures/gui/`** — мод сам монтирует эту папку как ресурспак (`AssetsFinder` + `DelegatingResourcePackMixin`, есть `pack.mcmeta`), а папка `customnpcs` уже входит в раздачу лаунчера (`gen-manifest.js → INCLUDE_DIRS = ["mods","customnpcs"]`). Исходники (PNG) закоммичены в **`client-assets/customnpcs/assets/customnpcs/textures/gui/`**; `updater/manifest.json` пересобран (**47 → 51** файл), релиз **`modpack-v2`** пересоздан (52 ассета). Игроки получат текстуры автоматически при следующем запуске лаунчера, без правки `options.txt` и без серверного ресурспака. Детали — раздел 11, «ч.21».
 
 **ПРЕДЫДУЩЕЕ (ч.20: таблица лидеров — голограмма ТОП-5 по репутации, 2026-12-17, ✅ РЕАЛИЗОВАНО/СОБРАНО/РАЗВЁРНУТО/ПРИМЕНЕНО; ⏳ визуальная проверка):** для сервера `C:\Server_Skyblock`. По выбору заказчика (задача **Z6**) реализован вывод **таблицы лидеров**. В плагин `BodaYanHud` добавлены PAPI-плейсхолдеры `%bodayanhud_rankplace%` (место игрока) и `%bodayanhud_topname<N>%` / `%bodayanhud_topvalue<N>%` (ТОП-N по `reptotal`; снимок строится в `updateAllRanks()`); новый ключ конфига **`rank.top-size: 5`**. Создана голограмма DecentHolograms **`plugins/DecentHolograms/holograms/leaderboard.yml`** (мир `bskyblock_world`, точка `5, 91, 0.5`) — заголовок «ТАБЛИЦА ЛИДЕРОВ», строки `#1..#5`, нижняя строка «Вы: #`rankplace` — `reptotal`». Собрано (`build.ps1 -Deploy`, jar `36135 → 37402` Б), развёрнуто, применено рестартом (`dh reload` для загрузки голограммы). **Подтверждено RCON:** `papi parse bodayan` → `topname1=bodayan`, `topvalue1=97`, `rankplace=1`, `topname2` пуст (только один игрок с ненулевым `reptotal`); DecentHolograms загрузил **3 голограммы** (было 2). Документация — `docs/server/REPUTATION_SYSTEM.md` (разделы 4 и 5.1). ⏳ Живая визуальная проверка (рендер ТОП-5 + строка «Вы») — при онлайне игрока. Детали — раздел 11, «ч.20».
 
@@ -794,6 +796,31 @@ Google Drive/
 ## 11. Журнал сессий (детальные записи)
 
 > Заполняется по итогам КАЖДОЙ сессии. Новые записи добавлять сверху (свежее — выше). Формат: изменения в коде/конфиге → действия → результаты → статус → проблемы → открытые вопросы.
+
+### Сессия 2026-12-19 (ч.22: лут «Золотой жилы» = руды; пересборка модпака без WorldEdit-CUI и дубликата CustomNPCs) — ✅ ВЫПОЛНЕНО/ОПУБЛИКОВАНО
+
+**Статус:** ✅ Все 3 задачи выполнены. Датапак перезагружен на живом сервере; релиз `modpack-v2` пересобран и опубликован (51 ассет).
+
+**Задача 1 — правило «слитки в Рыбалке, руды в Жиле».**
+- *Проблема:* заказчику на эвент «Золотая жила» выпал слиток.
+- *Изменения:* в `C:\Server_Skyblock\world\datapacks\zzz_gold_rush\data\gold_rush\loot_tables\mining_bonus.json` (таблица бонусного лута за каждую добытую руду; вызывается из `on_mine.mcfunction` строкой `loot give @s loot gold_rush:mining_bonus`) 8 слитков/готовых предметов заменены на рудные чанки ex nihilo:
+  - `exnihilosequentia:ingot_tin/lead/nickel` → `exnihilosequentia:chunk_tin/lead/nickel`;
+  - `create:zinc_ingot`/`create:brass_ingot` → `exnihilosequentia:chunk_zinc`/`chunk_copper`;
+  - `mekanism:ingot_osmium`/`ingot_steel`/`ingot_refined_obsidian` → `exnihilosequentia:chunk_osmium`/`chunk_iron`/`minecraft:obsidian`.
+- *Проверка:* `ConvertFrom-Json` → JSON валиден, ни одного `*ingot*` в пуле не осталось; datapack перезагружен через RCON (`reload` → «Reload complete.»).
+- Примечание: таблица Рыбалки (`fishing_bonus:event_bonus.json`) слитков и раньше не содержала — нарушения правила «слитки в Рыбалке» там не было.
+
+**Задача 2 — удалить `WorldEdit-CUI-FE3-1.16.5-3.0.9.jar` (маркер `[1.1]`).**
+- Мод (визуальный оверлей выделения/измерения рядом с WorldEdit) удалён из клиента `C:\Users\LEO\AppData\Roaming\bodaYan\minecraft\game\mods` и из источника раздачи `c:\Users\LEO\AppleLauncher\minecraft\game\mods`. Служебный `worldedit-mod-7.2.5-1.16.5-fabric-forge.jar` оставлен.
+
+**Задача 3 — дубликат CustomNPCs + пересборка лаунчера.**
+- Из клиентской папки `mods` удалён дубликат `CustomNPCs-1.16.5-BRP-0.0.27.jar`; в раздаче остаётся единственный `CustomNPCs-1.16.5.20220515.jar` (в источнике `minecraft/game/mods` дубликата не было).
+- *Действия:* `node scripts/gen-manifest.js` → `updater/manifest.json` пересобран (**51 → 50** файлов; `mods/WorldEdit-CUI-FE3-…` исчез, `CustomNPCs-1.16.5.20220515.jar` остался). Проверка: `grep WorldEdit-CUI|CustomNPCs-BRP` по манифесту — совпадений нет. Затем `node scripts/publish-modpack.js` → релиз `modpack-v2` пересоздан (**51 ассет** = 50 файлов + `manifest.json`); загрузка с первой попытки упала на HTTP 408 (таймаут крупного ассета Botania), повторный запуск прошёл целиком.
+- *Результат:* `gh release view modpack-v2 … | length` → **51**; среди имён ассетов нет `WorldEdit-CUI`/`BRP`, есть `mods__worldedit-mod-7.2.5-…` и `manifest.json`.
+
+**⚠️ Проблема / открытый вопрос (важно для следующих сессий).** `src/updater.js → runUpdate()` **только докачивает и перезаписывает** файлы из манифеста (`needsUpdate()` → «отсутствует / несовпадение sha1») и **никогда не удаляет** файлы, которых нет в манифесте. Поэтому у **уже установленных** клиентов `WorldEdit-CUI-FE3-…jar` и дубликат `CustomNPCs-…BRP-…jar` **автоматически не удалятся** при обновлении (клиент владельца очищен вручную). Новые установки чисты. Если требуется авто-очистка у всех — нужно добавить в манифест список «устаревших» файлов и шаг удаления в `runUpdate()` (это изменение `src/`, потребует пересборки/публикации EXE лаунчера и бампа версии).
+
+---
 
 ### Сессия 2026-12-17 (ч.21: текстуры GUI-панелей NPC — раздача всем игрокам через папку `customnpcs`) — ✅ ВЫПОЛНЕНО/ОПУБЛИКОВАНО
 
