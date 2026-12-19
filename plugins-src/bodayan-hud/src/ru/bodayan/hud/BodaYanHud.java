@@ -106,17 +106,19 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private static final class Quest {
         final String id;
         final String label;
-        final Material material;
+        final String itemId;     // исходный id предмета как в quests.yml (ванильный или модовый)
+        final Material material;  // резолвнутый ванильный/модовый Material (для подсчёта в инвентаре)
         final int amount;
         final int rewardReputation;
         final int rewardXp;
         final List<String> rewardCommands;
         final String rewardLabel;
 
-        Quest(String id, String label, Material material, int amount,
+        Quest(String id, String label, String itemId, Material material, int amount,
               int rewardReputation, int rewardXp, List<String> rewardCommands, String rewardLabel) {
             this.id = id;
             this.label = label;
+            this.itemId = itemId;
             this.material = material;
             this.amount = amount;
             this.rewardReputation = rewardReputation;
@@ -286,11 +288,11 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 getLogger().warning("Пропущен квест без id/material: " + m);
                 continue;
             }
-            Material material;
-            try {
-                material = Material.valueOf(String.valueOf(mat).trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                getLogger().warning("Неизвестный материал квеста '" + id + "': " + mat);
+            String itemId = String.valueOf(mat).trim();
+            Material material = resolveMaterial(itemId);
+            if (material == null) {
+                getLogger().warning("Неизвестный предмет квеста '" + id + "': " + mat
+                        + " (ванильные — Material 1.16.5; модовые — namespaced-id, напр. create:andesite_alloy)");
                 continue;
             }
             Object labelRaw = m.get("label");
@@ -309,7 +311,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             Object rl = m.get("reward-label");
             String rewardLabel = rl == null ? null : String.valueOf(rl);
-            quests.add(new Quest(String.valueOf(id), label, material, amount, reputation, xp, commands, rewardLabel));
+            quests.add(new Quest(String.valueOf(id), label, itemId, material, amount, reputation, xp, commands, rewardLabel));
         }
 
         loadNotify();
@@ -722,6 +724,43 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         }
     }
 
+    /**
+     * Резолвит предмет-требование квеста из строки quests.yml.
+     * Поддерживает: ванильные имена enum (STONE, OAK_LOG), форму minecraft:stone и
+     * МОДОВЫЕ namespaced-id (create:andesite_alloy, mekanism:ingot_steel,
+     * appliedenergistics2:certus_quartz_crystal). Модовые предметы на Mohist/Forge
+     * доступны через реестр Material (Material.matchMaterial / Material.getKey()).
+     * Возвращает null, если предмет не найден (квест тогда пропускается при загрузке).
+     */
+    private static Material resolveMaterial(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = raw.trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        // 1) Прямое совпадение: ванильный enum, minecraft:stone и модовые namespaced-id.
+        Material m = Material.matchMaterial(s);
+        if (m != null) {
+            return m;
+        }
+        // 2) Ванильный enum в верхнем регистре (старое поведение), напр. STONE.
+        try {
+            return Material.valueOf(s.toUpperCase(Locale.ROOT).replace(':', '_'));
+        } catch (IllegalArgumentException ignored) {
+            // продолжаем поиск
+        }
+        // 3) Поиск по namespaced-ключу реестра (modid:name).
+        String want = s.toLowerCase(Locale.ROOT);
+        for (Material v : Material.values()) {
+            if (v.getKey().toString().equalsIgnoreCase(want)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
     private int countItem(PlayerInventory inv, Material material) {
         int total = 0;
         for (ItemStack stack : inv.getContents()) {
@@ -946,7 +985,9 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             String desc = island != null
                     ? applyTokens(island.toastDescription, island, q.label, rewardText(q), null)
                     : "§e" + q.label + " §8• §7Награда: " + rewardText(q);
-            String icon = "minecraft:" + q.material.name().toLowerCase(Locale.ROOT);
+            String icon = q.itemId.contains(":")
+                    ? q.itemId.toLowerCase(Locale.ROOT)
+                    : "minecraft:" + q.material.name().toLowerCase(Locale.ROOT);
             writeFile(new File(questsDir, q.id + ".json"), advancementJson(desc, icon));
             count++;
         }
@@ -1506,10 +1547,48 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                 return handleRep(sender, args);
             case "eco":
                 return handleEco(sender, args);
+            case "mat":
+                return handleMat(sender, args);
             default:
                 sender.sendMessage("§cНеизвестная подкоманда: " + args[0]);
                 return true;
         }
+    }
+
+    /**
+     * Диагностика резолва предмета квеста: /bhud mat &lt;id&gt;. Показывает, как
+     * namespaced-id (ванильный/модовый) сопоставляется с реестром Material на этом
+     * ядре (Mohist) — используется при настройке модовых требований quests.yml.
+     */
+    private boolean handleMat(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage("§c/bhud mat <itemId>  §7(напр. minecraft:stone, create:andesite_alloy)");
+            return true;
+        }
+        String id = args[1];
+        Material mm = Material.matchMaterial(id);
+        sender.sendMessage("§7matchMaterial('" + id + "') = §f"
+                + (mm == null ? "null" : mm.name() + " §8key=" + mm.getKey()));
+        Material vv = null;
+        try {
+            vv = Material.valueOf(id.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            // ожидаемо для модовых id
+        }
+        sender.sendMessage("§7valueOf(upper) = §f" + (vv == null ? "null" : vv.name()));
+        String want = id.toLowerCase(Locale.ROOT);
+        Material scanned = null;
+        for (Material v : Material.values()) {
+            if (v.getKey().toString().equalsIgnoreCase(want)) {
+                scanned = v;
+                break;
+            }
+        }
+        sender.sendMessage("§7scan(getKey) = §f" + (scanned == null ? "null" : scanned.name()));
+        Material resolved = resolveMaterial(id);
+        sender.sendMessage("§7RESOLVED = §f" + (resolved == null ? "null §c(квест будет пропущен)" : resolved.name())
+                + "  §8всего Material=" + Material.values().length);
+        return true;
     }
 
     /**

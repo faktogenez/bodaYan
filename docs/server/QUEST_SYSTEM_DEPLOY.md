@@ -16,7 +16,7 @@
 |-----------|------|-----------------------|-----------------------|
 | Плагин `BodaYanHud` | Движок квестов, уведомлений, рейтинга, спавна | `plugins-src/bodayan-hud/src/…/BodaYanHud.java` + `res/` | `<сервер>/plugins/BodaYanHud-1.0.0.jar` |
 | `notify.yml` | **Правила уведомлений** о завершении квестов (по одному на `source`) | `plugins-src/bodayan-hud/res/notify.yml` | `<сервер>/plugins/BodaYanHud/notify.yml` |
-| `quests.yml` | **Островные квесты** (список, блоки, награды) | `plugins-src/bodayan-hud/res/quests.yml` | `<сервер>/plugins/BodaYanHud/quests.yml` |
+| `quests.yml` | **Островные квесты** (список, блоки, награды). Эталон: **123 квеста в 41 блоке** (`block-size: 3`), порядок ваниль→Ex Nihilo→Create→Mekanism→AE2→Botania→jetpack. Требования можно задавать **модовыми** namespaced-id (`create:…`, `mekanism:…`, `appliedenergistics2:…`, `botania:…`) | `plugins-src/bodayan-hud/res/quests.yml` | `<сервер>/plugins/BodaYanHud/quests.yml` |
 | Датапак `bodayan_quests` | Достижения-«тосты» (плашка справа сверху) | **генерируется плагином автоматически** | `<папка мира>/datapacks/bodayan_quests/` |
 | НПС-скрипты `*_npc.js` | Логика НПС CustomNPCs (квест, награда, вызов движка) | `C:\Server_Skyblock\world\customnpcs\scripts\ecmascript\` | та же папка `<мир>/customnpcs/scripts/ecmascript/` |
 | Таблицы `*_loot.tsv`, `*_quests.tsv` | Редактируемые таблицы награды/сбора для НПС | там же, рядом со скриптами | там же |
@@ -76,6 +76,7 @@
 - Перезапустите сервер (jar + ECMAScript-скрипты грузятся при старте).
 - Проверьте: `/bhud status` → список квестов и **все правила уведомлений с типами**
   (напр. `island→toast, fisher→toast, engineer→toast, miller→subtitle`).
+- Проверьте модовые id требований: `/bhud mat <id>` → `RESOLVED = <MATERIAL>` (см. 6.1).
 
 ---
 
@@ -160,6 +161,64 @@ Mohist/Paper/Spigot). **Диагностика:** в `latest.log` при ста�
 
 ---
 
+## 6.1. Модовые предметы в требованиях квестов (namespaced-id)
+
+На **Mohist/Forge** модовые предметы доступны как обычные `Bukkit.Material` (реестр
+расширен модами; на эталонном сервере `Material.values().length = 3576`). Поэтому в
+`quests.yml` поле `material` принимает **либо** ванильный материал (`STONE`, `OAK_LOG`,
+`IRON_INGOT`), **либо** модовый **namespaced-id** в кавычках:
+
+```yaml
+  - id: andesite_alloy
+    label: Андезитовый сплав
+    material: "create:andesite_alloy"
+    amount: 2
+    reward-reputation: 120
+    reward-xp: 20
+
+  - id: jetpack
+    label: "&6★ РЕАКТИВНЫЙ РАНЕЦ"
+    material: "mekanism:jetpack"
+    amount: 1
+    reward-commands: [ "give %player% minecraft:nether_star 1" ]
+    reward-label: "&6★ Полёт между островами!"
+```
+
+**Как движок резолвит id** (`resolveMaterial()`): 1) `Material.matchMaterial(s)`;
+2) `Material.valueOf(s.toUpperCase().replace(':', '_'))`; 3) скан `Material.values()` по
+`getKey().toString()`. Модовые предметы на практике находятся **только стратегией 3**
+(1–2 отдают `null`). Неизвестный id → при загрузке `quests.yml` в `latest.log` пишется
+`Неизвестный предмет квеста '<id>': …`, а квест **пропускается**.
+
+**Валидация перед/после деплоя — встроенная команда** (не требует правки кода):
+
+```
+/bhud mat <itemId>          # напр. /bhud mat mekanism:jetpack
+```
+
+Вывод показывает результат каждой из 3 стратегий и итог `RESOLVED = <MATERIAL>`
+(или `RESOLVED = null`, если id неверный). **Рекомендация:** после правки `quests.yml`
+прогнать все модовые id через `/bhud mat` (эталон: 101 id из цепочки — все RESOLVED, 0 ошибок).
+Быстрый пакетный способ (PowerShell + mcrcon):
+
+```powershell
+$q = 'plugins-src\bodayan-hud\res\quests.yml'
+$ids = Select-String -Path $q -Pattern 'material:\s*"([a-z0-9_]+:[a-z0-9_]+)"' -AllMatches |
+       ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+foreach ($id in $ids) {
+  $out = & .\mcrcon.exe -H 127.0.0.1 -P 25575 -p <пароль> "bhud mat $id"
+  $res = ($out | Select-String 'RESOLVED = (\S+)').Matches.Groups[1].Value
+  if (-not $res -or $res -eq 'null') { "BAD $id" }
+}
+```
+
+**Важно про награды модовыми предметами:** на пустом острове недоступные стартеры
+(прессы AE2, мистические цветки Botania и т.п.) выдаются через `reward-commands`
+(`give %player% <namespaced-id> <n>`) — этот синтаксис `give` тоже требует корректного
+namespaced-id (проверяйте `/bhud mat`-ом).
+
+---
+
 ## 7. Чек-лист развёртывания на новом сервере (Анархия / Магия)
 
 - [ ] В `build.ps1` указан путь нового сервера; `build.ps1 -Deploy` прошёл без ошибок.
@@ -168,6 +227,8 @@ Mohist/Paper/Spigot). **Диагностика:** в `latest.log` при ста�
 - [ ] НПС-сущности в игре привязаны к соответствующим скриптам.
 - [ ] Сервер перезапущен; в логе есть строка `Датапак достижений обновлён: <папка мира>\datapacks\bodayan_quests (достижений: N)`.
 - [ ] `/bhud status` показывает квесты и все правила с корректными типами.
+- [ ] **Модовые id требований** проверены `/bhud mat <id>` (все `RESOLVED`, 0 `null`); в `latest.log` нет строк `Неизвестный предмет квеста`.
+- [ ] Серверная копия `<сервер>/plugins/BodaYanHud/quests.yml` синхронизирована с `res/quests.yml` (иначе правки не применяются — `saveResource(..., false)` файл не перезаписывает).
 - [ ] Каждому НПС настроена секция `notifications.<source>` (совпадает с `source` в скрипте).
 - [ ] Плашки/сабтитлы/чат ведут себя как задумано (без дублей).
 

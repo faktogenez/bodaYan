@@ -5,6 +5,16 @@
 #  или изменить награду. После правок выполните в игре/консоли:  /bhud reload
 #  (сервер при этом перечитывает файл, пересоздаёт достижения-тосты и
 #  применяет их — перезапуск НЕ нужен).
+#
+#  ЦЕПОЧКА: абсолютный новичок → опытный профи.
+#    ГЛАВА 1  Ванильные основы (бревно, булыжник, еда из стартовых культур)
+#    ГЛАВА 2  Ex Nihilo Sequentia (крюк, сито, молот, бочка, тигель, руды)
+#    ГЛАВА 3  Create (андезитовый сплав, валы, механизмы, латунь)
+#    ГЛАВА 4  Mekanism (осмий, сталь, обогащение, энергия, электролиз)
+#    ГЛАВА 5  Applied Energistics 2 (кварц, процессоры, ME-хранилище)
+#    ГЛАВА 6  Botania (мана, живое дерево, мана-сталь, руны, террасталь)
+#    ФИНАЛ    Реактивный ранец — цель полётов между островами
+#  Каждая глава опирается на ресурсы, добытые в предыдущих.
 # ============================================================================
 
 # Сколько квестов показывается и выполняется одновременно (размер блока).
@@ -15,103 +25,984 @@ block-size: 3
 #  СПИСОК КВЕСТОВ (по порядку показа).
 #
 #  Поля квеста:
-#    id              — уникальный идентификатор: латиница в нижнем регистре,
-#                      без пробелов (используется в имени достижения-тоста).
-#    label           — название в сайдбаре и голограмме (можно &-цвета).
-#    material        — предмет-требование (Material из Minecraft 1.16.5,
-#                      напр. CRAFTING_TABLE, OAK_LOG, IRON_INGOT).
-#    amount          — сколько предметов нужно собрать.
-#    reward-reputation — награда в очках репутации (число; 0 или не указывать = нет).
-#                        Островные квесты — ОСНОВНОЙ источник репутации. Название
-#                        валюты настраивается в reputation.yml (currency.name).
-#    reward-xp       — награда в опыте (число; 0 или не указывать = нет).
-#    reward-commands — список команд от имени КОНСОЛИ; %player% заменяется на
-#                      имя игрока. Позволяет выдать ЛЮБЫЕ предметы, в том числе
-#                      модовые (напр. пресса AE), с NBT и любым количеством.
-#    reward-label    — текст награды для голограммы. Если не указан, награда
-#                      показывается автоматически из репутации/опыта. Указывайте
-#                      его, когда награда — предметы из reward-commands,
-#                      напр. reward-label: "&6Пресса AE".
+#    id              — уникальный идентификатор: латиница, цифры, «_»; без
+#                      пробелов (используется в имени достижения-тоста и в
+#                      файле датапака quests/<id>.json).
+#    label           — название в сайдбаре и голограмме (можно &-цвета). Коротко!
+#    material        — предмет-требование. Принимает:
+#                      • ванильный Material 1.16.5 (STONE, OAK_LOG, IRON_INGOT);
+#                      • модовый namespaced-id (create:andesite_alloy,
+#                        mekanism:ingot_steel, appliedenergistics2:certus_quartz_crystal,
+#                        botania:manasteel_ingot, exnihilosequentia:sieve).
+#                      На Mohist модовые предметы резолвятся автоматически.
+#    amount          — сколько предметов нужно иметь (проверяется инвентарь).
+#    reward-reputation — награда в очках репутации (основная валюта сервера).
+#    reward-xp       — награда в опыте.
+#    reward-commands — список консольных команд; %player% = имя игрока. Позволяет
+#                      выдать ЛЮБЫЕ предметы (в т.ч. модовые и с NBT). Пример:
+#                        - "give %player% botania:lexicon 1"
+#    reward-label    — текст награды для голограммы (когда выдаются предметы).
 #
-#  ПРИМЕР выдачи модового предмета (пресса AE):
-#    reward-commands:
-#      - "give %player% appliedenergistics2:calcification_press 1"
-#    reward-label: "&6Пресса AE"
+#  ВАЖНО: квест считается выполненным, когда нужное количество предмета
+#  ПОЯВИЛОСЬ В ИНВЕНТАРЕ (предметы НЕ забираются). Поэтому собранные ресурсы
+#  естественно переиспользуются в следующих заданиях.
 # ----------------------------------------------------------------------------
 quests:
 
-  # ======================= БЛОК 1 =======================
-  - id: workbench
+  # ==========================================================================
+  #  ГЛАВА 1 — ПЕРВЫЕ ШАГИ (ВАНИЛЬ)
+  #  Ресурсы игрока: удочка, кирка, генератор булыжника, пруд, пшеница,
+  #  морковь, тростник, кактус, дуб и берёза.
+  # ==========================================================================
+
+  # ---------------------------- Блок 1 ----------------------------
+  - id: oak_log
+    label: Дубовое бревно
+    material: OAK_LOG
+    amount: 8
+    reward-reputation: 10
+    reward-xp: 2
+
+  - id: crafting_table
     label: Верстак
     material: CRAFTING_TABLE
     amount: 1
     reward-reputation: 10
+    reward-xp: 2
 
+  - id: stick
+    label: Палки
+    material: STICK
+    amount: 16
+    reward-reputation: 10
+    reward-xp: 3
+
+  # ---------------------------- Блок 2 ----------------------------
   - id: cobblestone
     label: Булыжник
     material: COBBLESTONE
-    amount: 32
+    amount: 64
     reward-reputation: 15
+    reward-xp: 5
+
+  - id: furnace
+    label: Печь
+    material: FURNACE
+    amount: 1
+    reward-reputation: 20
+    reward-xp: 5
+
+  - id: chest
+    label: Сундуки
+    material: CHEST
+    amount: 2
+    reward-reputation: 20
+    reward-xp: 5
+
+  # ---------------------------- Блок 3 ----------------------------
+  - id: charcoal
+    label: Древесный уголь
+    material: CHARCOAL
+    amount: 8
+    reward-reputation: 20
+    reward-xp: 6
+
+  - id: torch
+    label: Факелы
+    material: TORCH
+    amount: 16
+    reward-reputation: 20
+    reward-xp: 6
+
+  - id: bread
+    label: Хлеб
+    material: BREAD
+    amount: 4
+    reward-reputation: 25
+    reward-xp: 8
+
+  # ---------------------------- Блок 4 ----------------------------
+  - id: wheat
+    label: Пшеница
+    material: WHEAT
+    amount: 16
+    reward-reputation: 25
+    reward-xp: 8
+
+  - id: carrot
+    label: Морковь
+    material: CARROT
+    amount: 16
+    reward-reputation: 25
+    reward-xp: 8
+
+  - id: sugarcane
+    label: Тростник
+    material: SUGAR_CANE
+    amount: 16
+    reward-reputation: 25
+    reward-xp: 8
+
+  # ---------------------------- Блок 5 ----------------------------
+  - id: paper
+    label: Бумага
+    material: PAPER
+    amount: 8
+    reward-reputation: 30
+    reward-xp: 10
+
+  - id: cod
+    label: Рыба (удочкой)
+    material: COD
+    amount: 4
+    reward-reputation: 30
+    reward-xp: 10
+
+  - id: string
+    label: Нить
+    material: STRING
+    amount: 4
+    reward-reputation: 35
+    reward-xp: 12
+
+  # ==========================================================================
+  #  ГЛАВА 2 — EX NIHILO SEQUENTIA
+  #  Просеивание, дробление и добыча руды без шахт. Собранные ресурсы (нитка,
+  #  камень, дерево) — фундамент для всех последующих мод.
+  # ==========================================================================
+
+  # ---------------------------- Блок 6 ----------------------------
+  - id: crook
+    label: Деревянный крюк
+    material: "exnihilosequentia:crook_wood"
+    amount: 1
+    reward-reputation: 40
+    reward-xp: 12
+
+  - id: mesh_string
+    label: Шелковая сетка
+    material: "exnihilosequentia:mesh_string"
+    amount: 1
+    reward-reputation: 40
+    reward-xp: 12
+
+  - id: sieve
+    label: Сито
+    material: "exnihilosequentia:sieve"
+    amount: 1
+    reward-reputation: 50
+    reward-xp: 15
+
+  # ---------------------------- Блок 7 ----------------------------
+  - id: hammer_wood
+    label: Деревянный молот
+    material: "exnihilosequentia:hammer_wood"
+    amount: 1
+    reward-reputation: 50
+    reward-xp: 15
 
   - id: gravel
     label: Гравий
     material: GRAVEL
     amount: 16
-    reward-reputation: 25
-
-  # ======================= БЛОК 2 =======================
-  - id: oaklog
-    label: Дубовое бревно
-    material: OAK_LOG
-    amount: 16
-    reward-reputation: 15
-
-  - id: planks
-    label: Дубовые доски
-    material: OAK_PLANKS
-    amount: 32
-    reward-reputation: 20
-
-  - id: sticks
-    label: Палки
-    material: STICK
-    amount: 16
-    reward-reputation: 20
-
-  # ======================= БЛОК 3 =======================
-  - id: dirt
-    label: Земля
-    material: DIRT
-    amount: 32
-    reward-reputation: 15
+    reward-reputation: 40
+    reward-xp: 12
 
   - id: sand
     label: Песок
     material: SAND
     amount: 16
-    reward-reputation: 20
+    reward-reputation: 45
+    reward-xp: 12
 
-  - id: cactus
-    label: Кактус
-    material: CACTUS
+  # ---------------------------- Блок 8 ----------------------------
+  - id: flint
+    label: Кремень
+    material: FLINT
     amount: 8
-    reward-reputation: 25
+    reward-reputation: 50
+    reward-xp: 15
 
-  # ======================= БЛОК 4 =======================
-  - id: coal
-    label: Уголь
-    material: COAL
-    amount: 16
-    reward-reputation: 25
+  - id: iron_piece
+    label: Кусочки железа
+    material: "exnihilosequentia:piece_iron"
+    amount: 9
+    reward-reputation: 60
+    reward-xp: 18
 
-  - id: iron
+  - id: iron_chunk
+    label: Железный чанк
+    material: "exnihilosequentia:chunk_iron"
+    amount: 2
+    reward-reputation: 70
+    reward-xp: 20
+
+  # ---------------------------- Блок 9 ----------------------------
+  - id: iron_ingot
     label: Железный слиток
     material: IRON_INGOT
-    amount: 8
-    reward-reputation: 30
-
-  - id: gold
-    label: Золотой слиток
-    material: GOLD_INGOT
     amount: 4
-    reward-reputation: 40
+    reward-reputation: 70
+    reward-xp: 20
+
+  - id: barrel
+    label: Деревянная бочка
+    material: "exnihilosequentia:barrel_wood"
+    amount: 1
+    reward-reputation: 60
+    reward-xp: 18
+
+  - id: dirt
+    label: Земля (компост)
+    material: DIRT
+    amount: 16
+    reward-reputation: 60
+    reward-xp: 18
+
+  # ---------------------------- Блок 10 ----------------------------
+  - id: clay
+    label: Глина
+    material: CLAY_BALL
+    amount: 8
+    reward-reputation: 70
+    reward-xp: 20
+
+  - id: crucible
+    label: Деревянный тигель
+    material: "exnihilosequentia:crucible_wood"
+    amount: 1
+    reward-reputation: 70
+    reward-xp: 20
+
+  - id: lava
+    label: Ведро лавы
+    material: LAVA_BUCKET
+    amount: 1
+    reward-reputation: 90
+    reward-xp: 25
+
+  # ---------------------------- Блок 11 ----------------------------
+  - id: gold_chunk
+    label: Золотой чанк
+    material: "exnihilosequentia:chunk_gold"
+    amount: 2
+    reward-reputation: 90
+    reward-xp: 25
+
+  - id: copper_chunk
+    label: Медный чанк
+    material: "exnihilosequentia:chunk_copper"
+    amount: 2
+    reward-reputation: 90
+    reward-xp: 25
+
+  - id: zinc_chunk
+    label: Цинковый чанк
+    material: "exnihilosequentia:chunk_zinc"
+    amount: 2
+    reward-reputation: 90
+    reward-xp: 25
+
+  # ---------------------------- Блок 12 ----------------------------
+  - id: mesh_flint
+    label: Кремнёвая сетка
+    material: "exnihilosequentia:mesh_flint"
+    amount: 1
+    reward-reputation: 80
+    reward-xp: 22
+
+  - id: crucible_fired
+    label: Обожжённый тигель
+    material: "exnihilosequentia:crucible_fired"
+    amount: 1
+    reward-reputation: 110
+    reward-xp: 28
+
+  - id: porcelain
+    label: Фарфоровая глина
+    material: "exnihilosequentia:porcelain_clay"
+    amount: 4
+    reward-reputation: 110
+    reward-xp: 28
+
+  # ==========================================================================
+  #  ГЛАВА 3 — CREATE
+  #  Вращение, механизмы и переработка. Латунь и точные механизмы понадобятся
+  #  для автоматизации в следующих главах.
+  # ==========================================================================
+
+  # ---------------------------- Блок 13 ----------------------------
+  - id: andesite_alloy
+    label: Андезитовый сплав
+    material: "create:andesite_alloy"
+    amount: 2
+    reward-reputation: 100
+    reward-xp: 25
+
+  - id: shaft
+    label: Вал
+    material: "create:shaft"
+    amount: 4
+    reward-reputation: 80
+    reward-xp: 20
+
+  - id: cogwheel
+    label: Шестерня
+    material: "create:cogwheel"
+    amount: 1
+    reward-reputation: 80
+    reward-xp: 20
+
+  # ---------------------------- Блок 14 ----------------------------
+  - id: large_cog
+    label: Большая шестерня
+    material: "create:large_cogwheel"
+    amount: 1
+    reward-reputation: 90
+    reward-xp: 22
+
+  - id: hand_crank
+    label: Ручной привод
+    material: "create:hand_crank"
+    amount: 1
+    reward-reputation: 90
+    reward-xp: 22
+
+  - id: gearbox
+    label: Редуктор
+    material: "create:gearbox"
+    amount: 1
+    reward-reputation: 100
+    reward-xp: 25
+
+  # ---------------------------- Блок 15 ----------------------------
+  - id: belt
+    label: Конвейер
+    material: "create:belt_connector"
+    amount: 1
+    reward-reputation: 100
+    reward-xp: 25
+
+  - id: press
+    label: Механический пресс
+    material: "create:mechanical_press"
+    amount: 1
+    reward-reputation: 110
+    reward-xp: 28
+
+  - id: millstone
+    label: Жёрнов
+    material: "create:millstone"
+    amount: 1
+    reward-reputation: 110
+    reward-xp: 28
+
+  # ---------------------------- Блок 16 ----------------------------
+  - id: fan
+    label: Корпусной вентилятор
+    material: "create:encased_fan"
+    amount: 1
+    reward-reputation: 110
+    reward-xp: 28
+
+  - id: mixer
+    label: Механический смеситель
+    material: "create:mechanical_mixer"
+    amount: 1
+    reward-reputation: 120
+    reward-xp: 30
+
+  - id: deployer
+    label: Манипулятор
+    material: "create:deployer"
+    amount: 1
+    reward-reputation: 120
+    reward-xp: 30
+
+  # ---------------------------- Блок 17 ----------------------------
+  - id: saw
+    label: Механическая пила
+    material: "create:mechanical_saw"
+    amount: 1
+    reward-reputation: 120
+    reward-xp: 30
+
+  - id: drill
+    label: Механический бур
+    material: "create:mechanical_drill"
+    amount: 1
+    reward-reputation: 120
+    reward-xp: 30
+
+  - id: brass
+    label: Латунный слиток
+    material: "create:brass_ingot"
+    amount: 4
+    reward-reputation: 130
+    reward-xp: 32
+
+  # ---------------------------- Блок 18 ----------------------------
+  - id: rose_quartz
+    label: Розовый кварц
+    material: "create:rose_quartz"
+    amount: 1
+    reward-reputation: 130
+    reward-xp: 32
+
+  - id: electron_tube
+    label: Электронная лампа
+    material: "create:electron_tube"
+    amount: 1
+    reward-reputation: 140
+    reward-xp: 34
+
+  - id: precision_mech
+    label: Точный механизм
+    material: "create:precision_mechanism"
+    amount: 1
+    reward-reputation: 150
+    reward-xp: 36
+
+  # ---------------------------- Блок 19 ----------------------------
+  - id: crushing_wheel
+    label: Дробильные колёса
+    material: "create:crushing_wheel"
+    amount: 2
+    reward-reputation: 160
+    reward-xp: 38
+
+  - id: windmill
+    label: Ветряной подшипник
+    material: "create:windmill_bearing"
+    amount: 1
+    reward-reputation: 160
+    reward-xp: 38
+
+  - id: blaze_burner
+    label: Горелка всполоха
+    material: "create:blaze_burner"
+    amount: 1
+    reward-reputation: 170
+    reward-xp: 40
+
+  # ==========================================================================
+  #  ГЛАВА 4 — MEKANISM
+  #  Металлургия, обогащение, энергия и электролиз (водород для ранца!).
+  # ==========================================================================
+
+  # ---------------------------- Блок 20 ----------------------------
+  - id: osmium_chunk
+    label: Осмиевый чанк
+    material: "exnihilosequentia:chunk_osmium"
+    amount: 2
+    reward-reputation: 180
+    reward-xp: 40
+
+  - id: osmium_ingot
+    label: Осмиевый слиток
+    material: "mekanism:ingot_osmium"
+    amount: 4
+    reward-reputation: 180
+    reward-xp: 40
+
+  - id: enrichment
+    label: Обогатительная камера
+    material: "mekanism:enrichment_chamber"
+    amount: 1
+    reward-reputation: 200
+    reward-xp: 45
+
+  # ---------------------------- Блок 21 ----------------------------
+  - id: dust_iron
+    label: Железная пыль
+    material: "mekanism:dust_iron"
+    amount: 8
+    reward-reputation: 200
+    reward-xp: 45
+
+  - id: dust_gold
+    label: Золотая пыль
+    material: "mekanism:dust_gold"
+    amount: 4
+    reward-reputation: 200
+    reward-xp: 45
+
+  - id: enriched_iron
+    label: Обогащённое железо
+    material: "mekanism:enriched_iron"
+    amount: 1
+    reward-reputation: 220
+    reward-xp: 48
+
+  # ---------------------------- Блок 22 ----------------------------
+  - id: infuser
+    label: Металлургический инфузор
+    material: "mekanism:metallurgic_infuser"
+    amount: 1
+    reward-reputation: 220
+    reward-xp: 48
+
+  - id: steel
+    label: Стальной слиток
+    material: "mekanism:ingot_steel"
+    amount: 4
+    reward-reputation: 240
+    reward-xp: 50
+
+  - id: basic_circuit
+    label: Базовый контур
+    material: "mekanism:basic_control_circuit"
+    amount: 1
+    reward-reputation: 240
+    reward-xp: 50
+
+  # ---------------------------- Блок 23 ----------------------------
+  - id: enriched_redstone
+    label: Обогащённый редстоун
+    material: "mekanism:enriched_redstone"
+    amount: 1
+    reward-reputation: 250
+    reward-xp: 52
+
+  - id: infused_alloy
+    label: Инфузионный сплав
+    material: "mekanism:alloy_infused"
+    amount: 1
+    reward-reputation: 250
+    reward-xp: 52
+
+  - id: steel_casing
+    label: Стальной корпус
+    material: "mekanism:steel_casing"
+    amount: 1
+    reward-reputation: 260
+    reward-xp: 55
+
+  # ---------------------------- Блок 24 ----------------------------
+  - id: heat_gen
+    label: Теплогенератор
+    material: "mekanismgenerators:heat_generator"
+    amount: 1
+    reward-reputation: 280
+    reward-xp: 58
+
+  - id: energy_cube
+    label: Базовый энергокуб
+    material: "mekanism:basic_energy_cube"
+    amount: 1
+    reward-reputation: 300
+    reward-xp: 60
+
+  - id: smelter
+    label: Энергетическая печь
+    material: "mekanism:energized_smelter"
+    amount: 1
+    reward-reputation: 300
+    reward-xp: 60
+
+  # ---------------------------- Блок 25 ----------------------------
+  - id: crusher
+    label: Дробилка
+    material: "mekanism:crusher"
+    amount: 1
+    reward-reputation: 320
+    reward-xp: 64
+
+  - id: electrolysis
+    label: Электролизёр
+    material: "mekanism:electrolytic_separator"
+    amount: 1
+    reward-reputation: 340
+    reward-xp: 68
+
+  - id: reinforced_alloy
+    label: Укреплённый сплав
+    material: "mekanism:alloy_reinforced"
+    amount: 1
+    reward-reputation: 340
+    reward-xp: 68
+
+  # ---------------------------- Блок 26 ----------------------------
+  - id: gas_gen
+    label: Газовый генератор
+    material: "mekanismgenerators:gas_burning_generator"
+    amount: 1
+    reward-reputation: 380
+    reward-xp: 75
+
+  - id: adv_circuit
+    label: Продвинутый контур
+    material: "mekanism:advanced_control_circuit"
+    amount: 1
+    reward-reputation: 400
+    reward-xp: 78
+
+  - id: enriched_diamond
+    label: Обогащённый алмаз
+    material: "mekanism:enriched_diamond"
+    amount: 1
+    reward-reputation: 420
+    reward-xp: 80
+
+  # ==========================================================================
+  #  ГЛАВА 5 — APPLIED ENERGISTICS 2
+  #  Кварц, процессоры и цифровое ME-хранилище. Прессы выдаются наградой
+  #  (на острове нет метеоритов), поэтому первую прессу вы получите из квеста.
+  # ==========================================================================
+
+  # ---------------------------- Блок 27 ----------------------------
+  - id: certus
+    label: Кварц Церт
+    material: "appliedenergistics2:certus_quartz_crystal"
+    amount: 8
+    reward-reputation: 450
+    reward-xp: 85
+
+  - id: energy_acceptor
+    label: Приёмник энергии
+    material: "appliedenergistics2:energy_acceptor"
+    amount: 1
+    reward-reputation: 450
+    reward-xp: 85
+
+  - id: charger
+    label: Зарядник
+    material: "appliedenergistics2:charger"
+    amount: 1
+    reward-reputation: 500
+    reward-xp: 90
+
+  # ---------------------------- Блок 28 ----------------------------
+  - id: charged_certus
+    label: Заряженный Церт
+    material: "appliedenergistics2:charged_certus_quartz_crystal"
+    amount: 2
+    reward-reputation: 500
+    reward-xp: 90
+
+  - id: fluix
+    label: Флюикс
+    material: "appliedenergistics2:fluix_crystal"
+    amount: 2
+    reward-reputation: 520
+    reward-xp: 95
+
+  - id: sky_stone
+    label: Небесный камень
+    material: "appliedenergistics2:sky_stone_block"
+    amount: 8
+    reward-reputation: 550
+    reward-xp: 100
+    reward-commands:
+      - "give %player% appliedenergistics2:logic_processor_press 1"
+      - "give %player% appliedenergistics2:calculation_processor_press 1"
+      - "give %player% appliedenergistics2:engineering_processor_press 1"
+      - "give %player% appliedenergistics2:silicon_press 1"
+    reward-label: "&6Прессы AE2 (4 шт.)"
+
+  # ---------------------------- Блок 29 ----------------------------
+  - id: silicon
+    label: Кремний
+    material: "appliedenergistics2:silicon"
+    amount: 2
+    reward-reputation: 600
+    reward-xp: 105
+
+  - id: inscriber
+    label: Гравирователь
+    material: "appliedenergistics2:inscriber"
+    amount: 1
+    reward-reputation: 600
+    reward-xp: 105
+
+  - id: printed_silicon
+    label: Печатный кремний
+    material: "appliedenergistics2:printed_silicon"
+    amount: 1
+    reward-reputation: 620
+    reward-xp: 110
+
+  # ---------------------------- Блок 30 ----------------------------
+  - id: logic_proc
+    label: Логический процессор
+    material: "appliedenergistics2:logic_processor"
+    amount: 1
+    reward-reputation: 650
+    reward-xp: 115
+
+  - id: calc_proc
+    label: Вычислительный процессор
+    material: "appliedenergistics2:calculation_processor"
+    amount: 1
+    reward-reputation: 700
+    reward-xp: 120
+
+  - id: eng_proc
+    label: Инженерный процессор
+    material: "appliedenergistics2:engineering_processor"
+    amount: 1
+    reward-reputation: 700
+    reward-xp: 120
+
+  # ---------------------------- Блок 31 ----------------------------
+  - id: drive
+    label: ME-накопитель
+    material: "appliedenergistics2:drive"
+    amount: 1
+    reward-reputation: 750
+    reward-xp: 130
+
+  - id: cell_1k
+    label: Ячейка 1K
+    material: "appliedenergistics2:1k_storage_cell"
+    amount: 1
+    reward-reputation: 780
+    reward-xp: 135
+
+  - id: terminal
+    label: ME-терминал
+    material: "appliedenergistics2:terminal"
+    amount: 1
+    reward-reputation: 800
+    reward-xp: 140
+
+  # ---------------------------- Блок 32 ----------------------------
+  - id: craft_terminal
+    label: Терминал крафта
+    material: "appliedenergistics2:crafting_terminal"
+    amount: 1
+    reward-reputation: 850
+    reward-xp: 145
+
+  - id: assembler
+    label: Молекулярный сборщик
+    material: "appliedenergistics2:molecular_assembler"
+    amount: 1
+    reward-reputation: 900
+    reward-xp: 150
+
+  - id: import_bus
+    label: Шина импорта
+    material: "appliedenergistics2:import_bus"
+    amount: 1
+    reward-reputation: 900
+    reward-xp: 150
+
+  # ==========================================================================
+  #  ГЛАВА 6 — BOTANIA
+  #  Мана, живое дерево и руны. Стартовый набор мистических цветов выдаётся
+  #  наградой, чтобы запустить ботанию на пустом острове.
+  # ==========================================================================
+
+  # ---------------------------- Блок 33 ----------------------------
+  - id: lexicon
+    label: Лексикон Botania
+    material: "botania:lexicon"
+    amount: 1
+    reward-reputation: 920
+    reward-xp: 155
+    reward-commands:
+      - "give %player% botania:white_mystical_flower 6"
+      - "give %player% botania:magenta_mystical_flower 6"
+      - "give %player% botania:light_blue_mystical_flower 6"
+      - "give %player% botania:yellow_mystical_flower 6"
+    reward-label: "&bСтартовая флора Botania"
+
+  - id: flower
+    label: Мистический цветок
+    material: "botania:white_mystical_flower"
+    amount: 1
+    reward-reputation: 920
+    reward-xp: 155
+
+  - id: mana_powder
+    label: Пыль маны
+    material: "botania:mana_powder"
+    amount: 4
+    reward-reputation: 950
+    reward-xp: 160
+
+  # ---------------------------- Блок 34 ----------------------------
+  - id: apothecary
+    label: Лепестковая ступка
+    material: "botania:apothecary_default"
+    amount: 1
+    reward-reputation: 980
+    reward-xp: 165
+
+  - id: mana_spreader
+    label: Распространитель маны
+    material: "botania:mana_spreader"
+    amount: 1
+    reward-reputation: 1000
+    reward-xp: 170
+
+  - id: mana_pool
+    label: Бассейн маны
+    material: "botania:mana_pool"
+    amount: 1
+    reward-reputation: 1000
+    reward-xp: 170
+
+  # ---------------------------- Блок 35 ----------------------------
+  - id: endoflame
+    label: Эндофлейм
+    material: "botania:endoflame"
+    amount: 1
+    reward-reputation: 1050
+    reward-xp: 175
+
+  - id: hydroangeas
+    label: Гидрангея
+    material: "botania:hydroangeas"
+    amount: 1
+    reward-reputation: 1050
+    reward-xp: 175
+
+  - id: pure_daisy
+    label: Чистая маргаритка
+    material: "botania:pure_daisy"
+    amount: 1
+    reward-reputation: 1080
+    reward-xp: 180
+
+  # ---------------------------- Блок 36 ----------------------------
+  - id: livingwood
+    label: Живое дерево
+    material: "botania:livingwood"
+    amount: 8
+    reward-reputation: 1100
+    reward-xp: 185
+
+  - id: livingrock
+    label: Живой камень
+    material: "botania:livingrock"
+    amount: 8
+    reward-reputation: 1100
+    reward-xp: 185
+
+  - id: mana_pearl
+    label: Жемчужина маны
+    material: "botania:mana_pearl"
+    amount: 4
+    reward-reputation: 1150
+    reward-xp: 190
+
+  # ---------------------------- Блок 37 ----------------------------
+  - id: manasteel
+    label: Мана-сталь
+    material: "botania:manasteel_ingot"
+    amount: 4
+    reward-reputation: 1200
+    reward-xp: 200
+
+  - id: mana_diamond
+    label: Мана-алмаз
+    material: "botania:mana_diamond"
+    amount: 1
+    reward-reputation: 1250
+    reward-xp: 210
+
+  - id: mana_glass
+    label: Мана-стекло
+    material: "botania:mana_glass"
+    amount: 4
+    reward-reputation: 1250
+    reward-xp: 210
+
+  # ---------------------------- Блок 38 ----------------------------
+  - id: runic_altar
+    label: Рунический алтарь
+    material: "botania:runic_altar"
+    amount: 1
+    reward-reputation: 1300
+    reward-xp: 220
+
+  - id: rune_earth
+    label: Руна земли
+    material: "botania:rune_earth"
+    amount: 1
+    reward-reputation: 1350
+    reward-xp: 230
+
+  - id: rune_mana
+    label: Руна маны
+    material: "botania:rune_mana"
+    amount: 1
+    reward-reputation: 1350
+    reward-xp: 230
+
+  # ---------------------------- Блок 39 ----------------------------
+  - id: rune_air
+    label: Руна воздуха
+    material: "botania:rune_air"
+    amount: 1
+    reward-reputation: 1400
+    reward-xp: 240
+
+  - id: rune_water
+    label: Руна воды
+    material: "botania:rune_water"
+    amount: 1
+    reward-reputation: 1400
+    reward-xp: 240
+
+  - id: rune_fire
+    label: Руна огня
+    material: "botania:rune_fire"
+    amount: 1
+    reward-reputation: 1400
+    reward-xp: 240
+
+  # ---------------------------- Блок 40 ----------------------------
+  - id: terra_plate
+    label: Терра-плита
+    material: "botania:terra_plate"
+    amount: 1
+    reward-reputation: 1500
+    reward-xp: 260
+
+  - id: terrasteel
+    label: Террасталь
+    material: "botania:terrasteel_ingot"
+    amount: 1
+    reward-reputation: 1600
+    reward-xp: 280
+
+  - id: spark
+    label: Искра маны
+    material: "botania:spark"
+    amount: 1
+    reward-reputation: 1600
+    reward-xp: 280
+
+  # ==========================================================================
+  #  ФИНАЛ — РЕАКТИВНЫЙ РАНЕЦ
+  #  Между островами нет мостов, поэтому полёт — ключ к исследованию мира.
+  #  Ранец работает на водороде из электролизёра (глава 4).
+  # ==========================================================================
+
+  # ---------------------------- Блок 41 ----------------------------
+  - id: fuel_tank
+    label: Топливный бак
+    material: "mekanism:basic_chemical_tank"
+    amount: 1
+    reward-reputation: 1800
+    reward-xp: 300
+
+  - id: jetpack
+    label: "&6★ РЕАКТИВНЫЙ РАНЕЦ"
+    material: "mekanism:jetpack"
+    amount: 1
+    reward-reputation: 3000
+    reward-xp: 500
+    reward-commands:
+      - "give %player% minecraft:nether_star 1"
+    reward-label: "&6★ Полёт между островами!"
+
+  - id: armored_jetpack
+    label: Бронированный ранец
+    material: "mekanism:jetpack_armored"
+    amount: 1
+    reward-reputation: 4000
+    reward-xp: 800

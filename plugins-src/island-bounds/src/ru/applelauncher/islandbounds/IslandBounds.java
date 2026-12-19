@@ -53,7 +53,7 @@ public class IslandBounds extends JavaPlugin implements Listener {
     private int displaySeconds = 10;
     private int particleStep = 2;
     private int expectedProtection = 24;
-    private int expectedSpawnProtection = 24;
+    private int expectedSpawnProtection = 30;
     private int minCenterDistance = 72;
     private int expectedIslandY = 64;
     private boolean startupCheck = true;
@@ -162,8 +162,18 @@ public class IslandBounds extends JavaPlugin implements Listener {
             sendStartPanel((Player) sender);
             return true;
         }
+        if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
+            if (!sender.hasPermission("islandbounds.admin")) {
+                sender.sendMessage("§cНедостаточно прав.");
+                return true;
+            }
+            reloadSettings();
+            sender.sendMessage("§6[IslandBounds] §7Конфиг перезагружен: spawn-protection-range="
+                    + expectedSpawnProtection + ", protection-range=" + expectedProtection + ".");
+            return true;
+        }
         if (!(sender instanceof Player)) {
-            sender.sendMessage("§7Использование: /" + label + " [check [all|<ник>] | panel]");
+            sender.sendMessage("§7Использование: /" + label + " [check [all|<ник>] | reload | panel]");
             return true;
         }
         showBounds((Player) sender);

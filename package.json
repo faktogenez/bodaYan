@@ -7,10 +7,11 @@
   "scripts": {
     "start": "electron .",
     "icons": "node scripts/build-icons.js",
-    "test": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js && node scripts/test-self-update.js && node scripts/test-netsel.js && node scripts/test-main-init.js && node scripts/test-java-runtime.js",
+    "test": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js && node scripts/test-self-update.js && node scripts/test-netsel.js && node scripts/test-main-init.js && node scripts/test-java-runtime.js && node scripts/test-harvest-gate.js",
     "test:nickname": "node scripts/test-nickname-validation.js && node scripts/test-nickname-session.js && node scripts/test-renderer-auth.js",
     "test:nickname-session": "node scripts/test-nickname-session.js",
     "test:self-update": "node scripts/test-self-update.js",
+    "test:harvest": "node scripts/test-harvest-gate.js",
     "build:jre": "node scripts/build-jre.js",
     "manifest": "node scripts/gen-manifest.js",
     "publish:modpack": "node scripts/publish-modpack.js",

@@ -11,8 +11,8 @@ particle-step: 2
 expected:
   # Радиус защиты обычного острова.
   protection-range: 24
-  # Радиус защиты центрального спавна (как у обычного острова: 24).
-  spawn-protection-range: 24
+  # Радиус защиты центрального спавна (30 — больше обычного острова).
+  spawn-protection-range: 30
   # Минимально допустимое расстояние между центрами островов (2 * distance-between-islands).
   min-center-distance: 72
   # Высота (Y) центра обычного острова (island-height).
