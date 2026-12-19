@@ -31,6 +31,14 @@ const INCLUDE_FILES = [
   "libraries/net/minecraftforge/forge/1.16.5-36.2.42/forge-1.16.5-36.2.42-client.jar"
 ];
 
+// «Устаревшие» файлы: удалены из модпака, но могли остаться у клиентов, обновлявшихся ранее.
+// Лаунчер при обновлении удаляет их из игровой папки (см. src/updater.js → runUpdate).
+// Пути — относительно игровой папки, как в поле "path" файлов.
+const OBSOLETE_FILES = [
+  "mods/WorldEdit-CUI-FE3-1.16.5-3.0.9.jar",
+  "mods/CustomNPCs-1.16.5-BRP-0.0.27.jar"
+];
+
 const DEFAULT_BASE_URL = "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2";
 
 function parseArgs(argv) {
@@ -105,11 +113,15 @@ function walk(dir) {
   }
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  fs.writeFileSync(OUT, JSON.stringify({ version: 1, files }, null, 2) + "\n");
+  fs.writeFileSync(OUT, JSON.stringify({ version: 1, obsolete: OBSOLETE_FILES, files }, null, 2) + "\n");
   console.log("[manifest] игровая директория:", GAME_DIR);
   console.log("[manifest] base-url:", BASE_URL);
   console.log("[manifest] записано:", OUT);
   console.log("[manifest] файлов:", files.length);
+  console.log("[manifest] устаревших (к удалению у клиентов):", OBSOLETE_FILES.length);
+  for (const rel of OBSOLETE_FILES) {
+    console.log(`  obsolete: ${rel}`);
+  }
   for (const f of files) {
     console.log(`  ${f.path}  ${f.size} Б  ${f.sha1.slice(0, 12)}…  → ${f.url.split("/").pop()}`);
   }

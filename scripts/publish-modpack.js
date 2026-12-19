@@ -77,7 +77,9 @@ function run(cmd, cmdArgs) {
       console.log(`[publish] удаляю существующий релиз ${tag}`);
       run("gh", ["release", "delete", tag, "--repo", repo, "--yes", "--cleanup-tag"]);
     }
-    run("gh", ["release", "create", tag, "--repo", repo, "--title", `Modpack ${tag}`, "--notes", `Модпак ${tag}`]);
+    // --prerelease: релиз модпака НЕ должен становиться «Latest», иначе ломается
+    // автообновление лаунчера (selfUpdate тянет launcher-version.json из releases/latest).
+    run("gh", ["release", "create", tag, "--repo", repo, "--title", `Modpack ${tag}`, "--notes", `Модпак ${tag}`, "--prerelease"]);
 
     // 4) Загрузить ассеты. gh принимает несколько файлов за раз.
     run("gh", ["release", "upload", tag, "--repo", repo, "--clobber", ...assets]);

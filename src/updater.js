@@ -224,13 +224,59 @@ async function needsUpdate(file, destPath) {
   return { need: false, reason: "ok" };
 }
 
+// Безопасно разрешает относительный путь манифеста внутри targetPath.
+// Отклоняет абсолютные пути и выход за пределы targetPath (защита от path traversal
+// со стороны удалённого манифеста — от него приходит список файлов на удаление).
+function resolveInside(targetPath, rel) {
+  const dest = path.resolve(targetPath, rel.split("/").join(path.sep));
+  const root = path.resolve(targetPath) + path.sep;
+  if (dest !== path.resolve(targetPath) && !dest.startsWith(root)) {
+    throw new Error("путь вне игровой директории: " + rel);
+  }
+  return dest;
+}
+
+// Удаляет «устаревшие» файлы (manifest.obsolete), оставшиеся у клиентов от прошлых сборок.
+// Отсутствие файла — не ошибка.
+function removeObsolete(manifest, targetPath) {
+  const list = Array.isArray(manifest.obsolete) ? manifest.obsolete : [];
+  const removed = [];
+  const failed = [];
+  for (const rel of list) {
+    if (typeof rel !== "string" || !rel.trim()) continue;
+    let dest;
+    try {
+      dest = resolveInside(targetPath, rel);
+    } catch (err) {
+      failed.push({ path: rel, error: err.message });
+      continue;
+    }
+    try {
+      if (fs.existsSync(dest)) {
+        fs.rmSync(dest, { force: true });
+        removed.push(rel);
+        logger.info("[updater] удалён устаревший файл:", rel);
+      }
+    } catch (err) {
+      failed.push({ path: rel, error: err.message });
+      logger.warn("[updater] не удалось удалить устаревший файл " + rel + ": " + err.message);
+    }
+  }
+  return { removed, failed };
+}
+
 // Основной прогон: проверить все файлы манифеста и дозагрузить недостающие/устаревшие.
 async function runUpdate({ manifestUrl, manifestPath, targetPath, onProgress }) {
   const report = (p) => { if (onProgress) onProgress(p); };
 
   const manifest = await loadManifest({ manifestUrl, manifestPath });
   const files = Array.isArray(manifest.files) ? manifest.files : [];
-  const results = { total: files.length, updated: 0, skipped: 0, failed: [] };
+  const results = { total: files.length, updated: 0, skipped: 0, removed: [], failed: [] };
+
+  // Сначала убираем устаревшие файлы (например, удалённые из модпака моды).
+  const obsoleteResult = removeObsolete(manifest, targetPath);
+  results.removed = obsoleteResult.removed;
+  results.failed.push(...obsoleteResult.failed);
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];

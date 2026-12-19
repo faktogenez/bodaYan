@@ -1,5 +1,9 @@
 {
   "version": 1,
+  "obsolete": [
+    "mods/WorldEdit-CUI-FE3-1.16.5-3.0.9.jar",
+    "mods/CustomNPCs-1.16.5-BRP-0.0.27.jar"
+  ],
   "files": [
     {
       "path": "mods/apple-autojoin-1.0.0.jar",

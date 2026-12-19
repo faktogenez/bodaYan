@@ -1,10 +1,10 @@
 {
-  "version": "1.1.8",
-  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.8/bodaYan-Launcher.exe",
-  "sha1": "d53deb367b5d54027a08ed094d99518c4f19fbbc",
-  "size": 127494552,
+  "version": "1.1.9",
+  "url": "https://github.com/faktogenez/bodaYan/releases/download/v1.1.9/bodaYan-Launcher.exe",
+  "sha1": "d886125be74c6e79bf3d853333789b9468fa2e40",
+  "size": 127499124,
   "installerUrl": "",
   "installerSha1": "",
   "installerSize": 0,
-  "notes": "Исправлен layout-check Windows JRE: jvm.dll проверяется в bin/server/jvm.dll. Теперь повреждённая копия в %APPDATA%\\bodaYan\\jre восстанавливается из JRE внутри EXE; причины отказа кандидатов попадают в лог."
+  "notes": "Авто-очистка устаревших модов: при обновлении лаунчер удаляет из игровой папки файлы, больше не входящие в модпак (WorldEdit-CUI, дубликат CustomNPCs-BRP). Список удаляемых файлов задаётся полем obsolete в манифесте модпака."
 }
