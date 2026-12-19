@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -48,7 +49,7 @@ import world.bentobox.bentobox.managers.IslandsManager;
  */
 public class IslandBounds extends JavaPlugin implements Listener {
 
-    private Particle particle = Particle.END_ROD;
+    private Particle particle = Particle.REDSTONE;
     private int displaySeconds = 10;
     private int particleStep = 2;
     private int expectedProtection = 24;
@@ -89,12 +90,12 @@ public class IslandBounds extends JavaPlugin implements Listener {
         expectedIslandY = getConfig().getInt("expected.island-height", 64);
         startupCheck = getConfig().getBoolean("startup-check", true);
         startupCheckDelay = getConfig().getLong("startup-check-delay-ticks", 600L);
-        String name = getConfig().getString("particle", "END_ROD");
+        String name = getConfig().getString("particle", "REDSTONE");
         try {
             particle = Particle.valueOf(name.toUpperCase());
         } catch (IllegalArgumentException ex) {
-            getLogger().warning("Неизвестный тип частиц '" + name + "', используется END_ROD.");
-            particle = Particle.END_ROD;
+            getLogger().warning("Неизвестный тип частиц '" + name + "', используется REDSTONE.");
+            particle = Particle.REDSTONE;
         }
     }
 
@@ -115,10 +116,9 @@ public class IslandBounds extends JavaPlugin implements Listener {
         }
         player.sendMessage("§6§l▬▬▬ SkyBlock: с чего начать ▬▬▬");
         player.sendMessage("§e/is §7— создать остров или вернуться домой");
-        player.sendMessage("§e/zone §7— показать границы и права вашего острова");
-        player.sendMessage("§e/ishelp §7— справка: участники и настройки территории");
-        player.sendMessage("§e/is spawn §7— телепорт на центральный спавн");
-        player.sendMessage("§7Подсказка: введите §f/ishelp§7, чтобы открыть полную справку.");
+        player.sendMessage("§e/zone §7— показать границы");
+        player.sendMessage("§e/ishelp §7— остальные команды");
+        player.sendMessage("§e/spawn §7— телепорт на центральный остров");
     }
 
     // ------------------------------------------------------------------ команда
@@ -126,11 +126,25 @@ public class IslandBounds extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
-        if (name.equals("zone")) {
-            return handleZone(sender);
-        }
-        if (name.equals("ishelp")) {
-            return handleHelp(sender);
+        switch (name) {
+            case "zone":
+                return handleZone(sender);
+            case "ishelp":
+                return handleHelp(sender);
+            case "trust":
+                return delegate(sender, "team trust", args, "/trust <ник>");
+            case "untrust":
+                return delegate(sender, "team untrust", args, "/untrust <ник>");
+            case "invite":
+                return delegate(sender, "team invite", args, "/invite <ник>");
+            case "accept":
+                return delegate(sender, "team accept", args, null);
+            case "lock":
+                return delegate(sender, "lock", args, null);
+            case "unlock":
+                return delegate(sender, "unlock", args, null);
+            default:
+                break;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("check")) {
             if (!sender.hasPermission("islandbounds.admin")) {
@@ -153,6 +167,34 @@ public class IslandBounds extends JavaPlugin implements Listener {
             return true;
         }
         showBounds((Player) sender);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ команды-ярлыки
+
+    /**
+     * Делегирует команду-ярлык (например /trust) штатной команде BentoBox /is.
+     * Так игрок получает привычный синтаксис, а вся логика и сообщения остаются
+     * за BentoBox. Требуется имя игрока — параметр usage.
+     */
+    private boolean delegate(CommandSender sender, String sub, String[] args, String usage) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage("§7Команда доступна только игрокам.");
+            return true;
+        }
+        if (!sender.hasPermission("islandbounds.use")) {
+            sender.sendMessage("§cНедостаточно прав.");
+            return true;
+        }
+        if (usage != null && args.length == 0) {
+            sender.sendMessage("§7Использование: §f" + usage);
+            return true;
+        }
+        StringBuilder cmd = new StringBuilder("is ").append(sub);
+        for (String arg : args) {
+            cmd.append(' ').append(arg);
+        }
+        Bukkit.dispatchCommand(sender, cmd.toString());
         return true;
     }
 
@@ -202,10 +244,8 @@ public class IslandBounds extends JavaPlugin implements Listener {
         player.sendMessage("§7Размер: §f" + sideX + "×" + sideZ + "§7 блоков (радиус §f"
                 + island.getProtectionRange() + "§7 от центра), площадь §f" + area + "§7 блок².");
         player.sendMessage("§7Доступ: " + accessSummary(island));
-        player.sendMessage("§7Границы подсвечены частицами на " + displaySeconds + " сек.");
-
-        drawBounds(player, island, islandWorld);
-        player.sendMessage("§8Проверка заняла " + ms(start) + " мс");
+        player.sendMessage("§c§lГраницы подсвечены красным§7 по периметру (" + displaySeconds + " сек).");
+        drawBounds(player, island, player.getWorld());
     }
 
     /** Краткая сводка прав доступа: владелец, участники, доверенные, кооператоры. */
@@ -244,21 +284,17 @@ public class IslandBounds extends JavaPlugin implements Listener {
         sender.sendMessage("§6§l▬▬▬ Справка по островам ▬▬▬");
         sender.sendMessage("§e§lОсновное");
         sender.sendMessage("§f/is §7— создать остров или вернуться домой");
-        sender.sendMessage("§f/zone §7— границы и права вашего острова");
-        sender.sendMessage("§f/is spawn §7— телепорт на центральный спавн");
-        sender.sendMessage("§f/is info §7— информация об острове");
+        sender.sendMessage("§f/zone §7— показать границы и права вашего острова");
+        sender.sendMessage("§f/spawn §7— телепорт на центральный спавн");
+        sender.sendMessage("§f/ishelp §7— эта справка");
         sender.sendMessage("§e§lУчастники острова");
-        sender.sendMessage("§f/is team invite <ник> §7— пригласить игрока");
-        sender.sendMessage("§f/is team accept §7— принять приглашение");
-        sender.sendMessage("§f/is team kick <ник> §7— исключить участника");
-        sender.sendMessage("§f/is team leave §7— покинуть остров");
-        sender.sendMessage("§f/is team trust <ник> §7— доверенное лицо");
-        sender.sendMessage("§f/is team coop <ник> §7— кооператор");
-        sender.sendMessage("§e§lНастройки территории");
-        sender.sendMessage("§f/is settings §7— флаги и права постройки");
-        sender.sendMessage("§f/is name <название> §7— переименовать остров");
-        sender.sendMessage("§f/is sethome §7— задать точку дома");
-        sender.sendMessage("§f/is reset §7— создать остров заново");
+        sender.sendMessage("§f/trust <ник> §7— добавить игрока в доверенные (совместная игра)");
+        sender.sendMessage("§f/untrust <ник> §7— убрать игрока из доверенных");
+        sender.sendMessage("§f/invite <ник> §7— пригласить игрока на остров");
+        sender.sendMessage("§f/accept §7— принять входящее приглашение");
+        sender.sendMessage("§e§lДоступ на остров");
+        sender.sendMessage("§f/lock §7— закрыть остров для сторонних посетителей");
+        sender.sendMessage("§f/unlock §7— открыть остров для сторонних посетителей");
         sender.sendMessage("§7Полный список: §f/is help§7. Открыть снова: §f/ishelp§7.");
         return true;
     }
@@ -374,7 +410,6 @@ public class IslandBounds extends JavaPlugin implements Listener {
         final int maxX = island.getMaxProtectedX();
         final int minZ = island.getMinProtectedZ();
         final int maxZ = island.getMaxProtectedZ();
-        final int y = island.getCenter().getBlockY() + 1;
         final int totalTicks = displaySeconds * 20;
         final int[] elapsed = {0};
 
@@ -386,7 +421,11 @@ public class IslandBounds extends JavaPlugin implements Listener {
                 }
                 return;
             }
-            drawSquare(player, world, minX, maxX, minZ, maxZ, y);
+            // Якорь «стены» — текущая высота игрока, а не island.getCenter(): остров
+            // может быть построен намного выше отметки центра (в записи центр нередко
+            // на Y=64, а площадка игрока — на Y≈87). Иначе частицы оказываются за
+            // пределами 32 блоков и клиенту вообще не отправляются (границы «не видно»).
+            drawSquare(player, world, minX, maxX, minZ, maxZ, player.getLocation().getBlockY());
             elapsed[0] += 5;
             if (elapsed[0] >= totalTicks) {
                 Integer id = activeTasks.remove(player.getUniqueId());
@@ -398,21 +437,45 @@ public class IslandBounds extends JavaPlugin implements Listener {
         activeTasks.put(player.getUniqueId(), taskId);
     }
 
-    private void drawSquare(Player player, World world, int minX, int maxX, int minZ, int maxZ, int y) {
+    /**
+     * Рисует чёткую границу привата: сплошной красный «забор» из частиц по периметру.
+     * В каждой точке периметра — вертикальный столбик частиц, поэтому граница видна
+     * с любого расстояния и не сливается с меняющимся фоном (небо, дождь, закат).
+     */
+    private void drawSquare(Player player, World world, int minX, int maxX, int minZ, int maxZ, int baseY) {
+        // Стена частиц на уровне игрока (3 блока вниз и вверх): видна и на земле,
+        // и в воздухе, независимо от реальной высоты постройки острова.
+        int bottom = baseY - 3;
+        int top = baseY + 3;
         for (int x = minX; x <= maxX; x += particleStep) {
-            player.spawnParticle(particle, new Location(world, x + 0.5, y, minZ + 0.5), 1);
-            player.spawnParticle(particle, new Location(world, x + 0.5, y, maxZ + 0.5), 1);
+            column(player, world, x, minZ, bottom, top);
+            column(player, world, x, maxZ, bottom, top);
         }
         for (int z = minZ; z <= maxZ; z += particleStep) {
-            player.spawnParticle(particle, new Location(world, minX + 0.5, y, z + 0.5), 1);
-            player.spawnParticle(particle, new Location(world, maxX + 0.5, y, z + 0.5), 1);
+            column(player, world, minX, z, bottom, top);
+            column(player, world, maxX, z, bottom, top);
         }
+        // Углы — выше остальных: читаются как «ключевые точки» границы.
         int[][] corners = {{minX, minZ}, {minX, maxZ}, {maxX, minZ}, {maxX, maxZ}};
-        for (int[] corner : corners) {
-            for (int dy = 0; dy <= 3; dy++) {
-                player.spawnParticle(Particle.FLAME,
-                        new Location(world, corner[0] + 0.5, y + dy, corner[1] + 0.5), 1, 0.02, 0.02, 0.02, 0.0);
-            }
+        for (int[] c : corners) {
+            column(player, world, c[0], c[1], bottom, top + 3);
+        }
+    }
+
+    /** Вертикальный столбик красных частиц — «штрих» границы. */
+    private void column(Player player, World world, int x, int z, int fromY, int toY) {
+        for (int y = fromY; y <= toY; y++) {
+            spawnMark(player, new Location(world, x + 0.5, y + 0.5, z + 0.5));
+        }
+    }
+
+    /** Одна частица границы: красный REDSTONE (или тип из конфига, если он задан). */
+    private void spawnMark(Player player, Location loc) {
+        if (particle == Particle.REDSTONE) {
+            player.spawnParticle(Particle.REDSTONE, loc, 1, 0, 0, 0, 0,
+                    new Particle.DustOptions(Color.RED, 1.0f));
+        } else {
+            player.spawnParticle(particle, loc, 1);
         }
     }
 

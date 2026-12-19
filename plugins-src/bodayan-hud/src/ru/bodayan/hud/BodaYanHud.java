@@ -1276,6 +1276,49 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return "§8▸ §7Награда: " + rewardText(quests.get(idx));
     }
 
+    /**
+     * Минималистичная строка квеста для ГОЛОГРАММЫ (отдельно от сайдбара, который
+     * продолжает использовать qslot). Выполненный квест — полностью зелёный с
+     * галочкой; активный — белое название с выделенным жёлтым прогрессом.
+     */
+    private String holoSlotLine(OfflinePlayer player, int slot) {
+        int idx = questIndex(player, slot);
+        if (idx < 0) {
+            return "";
+        }
+        Quest q = quests.get(idx);
+        if (score(doneObjective(idx), player.getName()) == 1) {
+            return "§a§l✔ " + q.label + " " + q.amount + "/" + q.amount;
+        }
+        return "§f§l• " + q.label + "  §e§l" + score(progressObjective(idx), player.getName()) + "/" + q.amount;
+    }
+
+    /**
+     * Минималистичная строка награды для ГОЛОГРАММЫ: без слова «Награда».
+     * Числовое значение выделено золотым, пояснение приглушено серым.
+     */
+    private String holoRewardLine(OfflinePlayer player, int slot) {
+        int idx = questIndex(player, slot);
+        if (idx < 0) {
+            return "";
+        }
+        Quest q = quests.get(idx);
+        if (q.rewardLabel != null && !q.rewardLabel.isEmpty()) {
+            return "§8" + q.rewardLabel;
+        }
+        List<String> parts = new ArrayList<>();
+        if (q.rewardReputation > 0) {
+            parts.add("§8+§6§l" + q.rewardReputation + " §8" + currencyGenitive);
+        }
+        if (q.rewardXp > 0) {
+            parts.add("§8+§6§l" + q.rewardXp + " §8опыта");
+        }
+        if (parts.isEmpty()) {
+            return q.rewardCommands.isEmpty() ? "§8—" : "§8предметы";
+        }
+        return String.join(" §8• ", parts);
+    }
+
     /** Подсказка под голограммой: показывается только для первого блока. */
     private String hintLine(OfflinePlayer player) {
         if (player == null || quests.isEmpty()) {
@@ -1285,7 +1328,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         if (start != 0) {
             return "";
         }
-        return "§7Собери предметы и выполни все квесты — откроется новый блок!";
+        return "§8Выполни 3 задания, откроются новые";
     }
 
     private final class HudExpansion extends PlaceholderExpansion {
@@ -1357,6 +1400,21 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             if (p.equals("qall_done")) {
                 return player == null ? "false" : (allDone(player.getName()) ? "true" : "false");
+            }
+            if (p.startsWith("hslot") || p.startsWith("hrew")) {
+                // Минималистичное оформление ГОЛОГРАММЫ (сайдбар продолжает использовать qslot/qrew).
+                boolean reward = p.startsWith("hrew");
+                int prefixLen = reward ? 4 : 5; // "hrew" = 4, "hslot" = 5
+                int slot;
+                try {
+                    slot = Integer.parseInt(p.substring(prefixLen));
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                if (slot < 1 || slot > blockSize) {
+                    return null;
+                }
+                return reward ? holoRewardLine(player, slot) : holoSlotLine(player, slot);
             }
             if (p.startsWith("qslot") || p.startsWith("qrew")) {
                 boolean reward = p.startsWith("qrew");

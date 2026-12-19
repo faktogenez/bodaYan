@@ -10,6 +10,30 @@ commands:
     description: Проверить границы и площадь своего острова
     aliases: [ib, myisland, bounds]
     usage: /isbounds
+  zone:
+    description: Показать границы и права своего острова
+    usage: /zone
+  ishelp:
+    description: Справка по командам острова
+    usage: /ishelp
+  trust:
+    description: Добавить игрока в доверенные острова
+    usage: /trust <ник>
+  untrust:
+    description: Убрать игрока из доверенных острова
+    usage: /untrust <ник>
+  invite:
+    description: Пригласить игрока на свой остров
+    usage: /invite <ник>
+  accept:
+    description: Принять входящее приглашение на остров
+    usage: /accept
+  lock:
+    description: Закрыть остров для сторонних посетителей
+    usage: /lock
+  unlock:
+    description: Открыть остров для сторонних посетителей
+    usage: /unlock
 permissions:
   islandbounds.use:
     description: Доступ к проверке границ своего острова

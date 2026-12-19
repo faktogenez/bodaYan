@@ -1,0 +1,15 @@
+name: IslandQuestHolograms
+version: 1.0.0
+main: ru.applelauncher.islandquestholo.IslandQuestHolograms
+api-version: 1.16
+authors: [AppleLauncher]
+description: Автоматические индивидуальные голограммы квестов на каждом острове игрока (BentoBox + DecentHolograms).
+depend: [BentoBox, DecentHolograms]
+commands:
+  iqh:
+    description: Управление голограммами квестов островов
+    usage: /iqh <status|verify|reload>
+permissions:
+  islandquestholo.admin:
+    description: Администрирование голограмм квестов островов
+    default: op
