@@ -47,9 +47,10 @@ startup-delay-ticks: 200
 recheck-delay-ticks: 80
 
 # --- Содержимое голограммы (дублирует сайдбар) ---
-# Минималистичный дизайн: один яркий заголовок, затем задания (прогресс — самый
-# заметный элемент), под ними малозаметная награда, внизу — спокойная подсказка.
-# Строка «Блок N/4» и слово «Награда» убраны намеренно (визуальный шум).
+# Минималистичный дизайн: один яркий заголовок, затем три задания блока
+# (прогресс — самый заметный элемент), под ними ОДНА строка награды блока,
+# внизу — спокойная обучающая подсказка блока.
+# Награды у отдельных заданий больше нет: репутация начисляется за весь блок.
 lines:
   - content: "&e&l✦ КВЕСТЫ ОСТРОВА ✦"
     height: 0.45
@@ -57,21 +58,19 @@ lines:
     height: 0.34
   - content: "%bodayanhud_hslot1%"
     height: 0.34
-  - content: "%bodayanhud_hrew1%"
-    height: 0.26
-  - content: " "
-    height: 0.12
   - content: "%bodayanhud_hslot2%"
     height: 0.34
-  - content: "%bodayanhud_hrew2%"
-    height: 0.26
-  - content: " "
-    height: 0.12
   - content: "%bodayanhud_hslot3%"
     height: 0.34
-  - content: "%bodayanhud_hrew3%"
-    height: 0.26
+  - content: "%bodayanhud_hblkreward%"
+    height: 0.30
   - content: "&8────────────────"
     height: 0.34
-  - content: "%bodayanhud_qhint%"
+  - content: "%bodayanhud_qhint1%"
+    height: 0.28
+  - content: "%bodayanhud_qhint2%"
+    height: 0.28
+  - content: "%bodayanhud_qhint3%"
+    height: 0.28
+  - content: "%bodayanhud_qhint4%"
     height: 0.28

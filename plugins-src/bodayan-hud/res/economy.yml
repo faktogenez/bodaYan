@@ -40,6 +40,7 @@ balance:
     npc_quests: 1.0
     village_quests: 1.0
     island_quests: 1.0
+    trophy_sale: 1.0
   items:
     global: 1.0
     event_loot: 1.0
@@ -47,3 +48,4 @@ balance:
   prices:
     global: 1.0
     seller: 1.0
+    cosmetics: 1.0

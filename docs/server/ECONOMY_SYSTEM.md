@@ -21,11 +21,13 @@
 | | `npc_quests` | монеты за квесты НПС (Рыбак / Инженер / Мельник) |
 | | `village_quests` | монеты за деревенские квесты (датапак `zzz_hud`) |
 | | `island_quests` | монеты за островные квесты |
+| | `trophy_sale` | выплаты монетами у Скупщика за сдачу эвентовых трофеев |
 | `balance.items` | `global` | множитель КОЛИЧЕСТВА всех предметных наград |
 | | `event_loot` | количество предметов в бонусных таблицах лута эвентов |
 | | `npc_loot` | количество предметов в наградах НПС |
 | `balance.prices` | `global` | множитель ВСЕХ цен покупки |
 | | `seller` | цены магазина Продавца |
+| | `cosmetics` | цены магазина косметики (чистый сток монет) |
 
 **Тонкая настройка.** Ключи-категории расширяемы: добавьте новую строку
 `<section>.<новая_категория>: 1.0` — она сразу появится в `/bhud eco list` и будет
@@ -57,7 +59,9 @@
 | Система | Как применяет |
 |---------|---------------|
 | Скрипты НПС (`fisher_npc.js`, `engineer_npc.js`, `miller_npc.js`) | функция `econMul(section, key)` читает objective `economy`; монеты — `coins.npc_quests`, материалы — `items.npc_loot` |
-| Магазин (`seller_npc.js`) | `getCatalog()` умножает цену на `prices.seller` |
+| Магазин Продавца (`seller_npc.js`) | `getCatalog()` умножает цену на `prices.seller` |
+| Магазин косметики (`cosmetics_npc.js`) | `getCatalog()` умножает цену на `prices.cosmetics` |
+| Скупщик трофеев (`buyer_npc.js`) | выплата монетами — `econMul("coins", "trophy_sale")` |
 | Датапаки эвентов (mcfunction) | читают `#eco_*` из objective `economy` и применяют `#cfg_*`-множители в точках выдачи |
 | Единая точка выдачи монет | `/bhud eco coins <player> <base> [категория]` — сам применяет `coins.global × coins.<категория>` |
 

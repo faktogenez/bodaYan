@@ -60,9 +60,11 @@ import java.util.Set;
  * блоки (quests.block-size, по умолчанию 3). Игрок выполняет активный блок; после
  * выполнения всех квестов блока автоматически открывается следующий блок.
  *
- * Награды: репутация (reward-reputation), опыт (reward-xp) и произвольные предметы
- * через консольные команды (reward-commands, %player% = имя игрока) — это позволяет
- * выдавать любые предметы, в том числе модовые и с NBT.
+ * Награды: ОБЩАЯ репутация за БЛОК (block-reward, задаётся на первом квесте
+ * блока и начисляется один раз после выполнения всех заданий блока), опыт
+ * (reward-xp) и произвольные предметы через консольные команды (reward-commands,
+ * %player% = имя игрока) — это позволяет выдавать любые предметы, в том числе
+ * модовые и с NBT. Отдельные задания своей репутации не имеют.
  *
  * ЭКОНОМИКА РЕПУТАЦИИ (переименование бывшей валюты «рубины») настраивается в
  * отдельном файле reputation.yml:
@@ -70,8 +72,8 @@ import java.util.Set;
  *                          голограммы, тосты, чат, /bhud status берут его отсюда);
  *   sources.&lt;id&gt;.points — сколько очков начислять за произвольный источник
  *                          (команда /bhud rep source &lt;player&gt; &lt;id&gt;).
- * Островные квесты — ОСНОВНОЙ источник: за завершение каждого квеста начисляется
- * reward-reputation из quests.yml. Новые источники добавляются секцией в
+ * Островные квесты — ОСНОВНОЙ источник: за завершение БЛОКА квестов начисляется
+ * block-reward из quests.yml (один раз). Новые источники добавляются секцией в
  * reputation.yml — код плагина не меняется.
  *
  * Персистентность — в scoreboard objectives (главный scoreboard):
@@ -113,9 +115,14 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         final int rewardXp;
         final List<String> rewardCommands;
         final String rewardLabel;
+        // Награда и подсказка БЛОКА: задаются на первом квесте блока (block-reward/block-hint)
+        // и суммируются/берутся движком для всего блока целиком (см. blockRewardOf/blockHintOf).
+        final int blockReward;
+        final String blockHint;
 
         Quest(String id, String label, String itemId, Material material, int amount,
-              int rewardReputation, int rewardXp, List<String> rewardCommands, String rewardLabel) {
+              int rewardReputation, int rewardXp, List<String> rewardCommands, String rewardLabel,
+              int blockReward, String blockHint) {
             this.id = id;
             this.label = label;
             this.itemId = itemId;
@@ -125,6 +132,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             this.rewardXp = rewardXp;
             this.rewardCommands = rewardCommands;
             this.rewardLabel = rewardLabel;
+            this.blockReward = blockReward;
+            this.blockHint = blockHint;
         }
     }
 
@@ -183,6 +192,23 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     private static final String OBJ_REPUTATION = "reputation";
     private static final String OBJ_REPTOTAL = "reptotal";
     private static final String OBJ_RANK = "rankplace";
+    /**
+     * Флаг «награда блока уже выдана игроку»: objective без «_»; запись вида
+     * «ник#индекс-первого-квеста-блока» = 1. Нужен, чтобы ОБЩАЯ награда блока
+     * начислялась РОВНО ОДИН РАЗ — в том числе после /bhud reload и повторных сканов.
+     */
+    private static final String OBJ_BLOCKFLAG = "qblk";
+    /**
+     * «Отпечаток» списка квестов (objective без «_»). Запись — по имени игрока.
+     * Если у игрока сохранён отпечаток, отличный от текущего, значит нумерация
+     * квестов сдвинулась и его флаги прогресса недостоверны (см. syncQuestVersion).
+     */
+    private static final String OBJ_QUESTVER = "qver";
+
+    /** Ширина переноса подсказки (в видимых символах) для голограммы. */
+    private static final int HINT_WRAP_WIDTH = 46;
+
+    private int questLayoutHash;
 
     private File reputationFile;
     private String currencyName = "Репутация";            // отображаемое название валюты
@@ -311,8 +337,25 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             Object rl = m.get("reward-label");
             String rewardLabel = rl == null ? null : String.valueOf(rl);
-            quests.add(new Quest(String.valueOf(id), label, itemId, material, amount, reputation, xp, commands, rewardLabel));
+            // ОБЩАЯ награда блока и обучающая подсказка блока задаются на ПЕРВОМ
+            // квесте блока (block-reward / block-hint). У отдельных заданий награды
+            // репутацией больше нет — она начисляется за весь блок целиком.
+            int blockReward = Math.max(0, parseInt(m.get("block-reward"), 0));
+            Object bh = m.get("block-hint");
+            String blockHint = bh == null ? null : String.valueOf(bh);
+            quests.add(new Quest(String.valueOf(id), label, itemId, material, amount, reputation, xp,
+                    commands, rewardLabel, blockReward, blockHint));
         }
+
+        // Валидация: block-reward/block-hint имеют смысл только на первом квесте блока.
+        for (int i = 0; i < quests.size(); i++) {
+            Quest q = quests.get(i);
+            if (i % blockSize != 0 && (q.blockReward != 0 || q.blockHint != null)) {
+                getLogger().warning("Квест '" + q.id + "': block-reward/block-hint задаются на ПЕРВОМ "
+                        + "квесте блока (индекс " + (i / blockSize * blockSize) + ") — здесь они игнорируются.");
+            }
+        }
+        questLayoutHash = computeQuestLayoutHash();
 
         loadNotify();
         loadReputation();
@@ -568,6 +611,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         ensure(sb, OBJ_COINS);
         ensure(sb, "qidx");
         ensure(sb, "quests_done");
+        ensure(sb, OBJ_BLOCKFLAG);
+        ensure(sb, OBJ_QUESTVER);
         for (int i = 0; i < quests.size(); i++) {
             ensure(sb, progressObjective(i));
             ensure(sb, doneObjective(i));
@@ -687,6 +732,54 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     }
 
     /**
+     * «Отпечаток» текущего списка квестов (порядок id). Если он отличается от
+     * сохранённого у игрока, значит нумерация квестов сдвинулась, и старые флаги
+     * прогресса (qp/qd/qidx/qblk) недостоверны — их нужно сбросить (syncQuestVersion).
+     */
+    private int computeQuestLayoutHash() {
+        StringBuilder sb = new StringBuilder();
+        for (Quest q : quests) {
+            sb.append(q.id).append(',');
+        }
+        return sb.toString().hashCode();
+    }
+
+    /**
+     * Сверяет сохранённый у игрока отпечаток списка квестов с текущим. При
+     * несовпадении (после изменения quests.yml) сбрасывает флаги прогресса этого
+     * игрока — так устраняются «ложно выполненные» квесты из-за сдвига индексов
+     * (например, «Сито» показывалось выполненным) и игрок честно продолжает с
+     * первого блока текущего списка.
+     */
+    private void syncQuestVersion(String name) {
+        if (quests.isEmpty() || score(OBJ_QUESTVER, name) == questLayoutHash) {
+            return;
+        }
+        purgePlayerQuestFlags(name);
+        setScore(OBJ_QUESTVER, name, questLayoutHash);
+        getLogger().info("[Quest] Список квестов изменён — прогресс игрока " + name + " сброшен.");
+    }
+
+    /** Обнуляет флаги прогресса/завершения/награды блоков квестов игрока (qp/qd, qidx, qblk). */
+    private void purgePlayerQuestFlags(String name) {
+        Scoreboard sb = mainScoreboard();
+        setScore("qidx", name, 0);
+        for (int i = 0; i < quests.size(); i++) {
+            setScore(progressObjective(i), name, 0);
+            setScore(doneObjective(i), name, 0);
+        }
+        Objective blk = sb.getObjective(OBJ_BLOCKFLAG);
+        if (blk != null) {
+            String prefix = name + "#";
+            for (String entry : new ArrayList<>(sb.getEntries())) {
+                if (entry.startsWith(prefix)) {
+                    blk.getScore(entry).setScore(0);
+                }
+            }
+        }
+    }
+
+    /**
      * Проверяет инвентарь игрока и завершает квесты активного блока, предметы
      * которых появились в нужном количестве. Прогресс = число предметов в
      * инвентаре (с потолком равным цели). Квест остаётся активным, пока цель не
@@ -697,6 +790,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             return;
         }
         String name = player.getName();
+        syncQuestVersion(name);
         PlayerInventory inv = player.getInventory();
         int start = normalizeStart(score("qidx", name));
 
@@ -714,14 +808,89 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
         }
 
-        // Переход к следующему блоку, когда весь активный блок выполнен.
+        // Блок выполнен: начисляем ОБЩУЮ награду блока (ровно один раз) и открываем следующий.
         int current = normalizeStart(score("qidx", name));
         if (current == start && blockDone(name, start)) {
+            grantBlockReward(player, start);
             int next = start + blockSize;
             if (next < quests.size()) {
                 setScore("qidx", name, next);
             }
         }
+    }
+
+    /**
+     * ОБЩАЯ награда блока. Начисляется РОВНО ОДИН РАЗ, когда выполнены ВСЕ задания
+     * блока. Значение берётся с первого квеста блока (block-reward, quests.yml).
+     * Защита от повторной выдачи (повторные сканы инвентаря, /bhud reload) —
+     * через objective OBJ_BLOCKFLAG: запись «ник#индекс-начала-блока» = 1.
+     */
+    private void grantBlockReward(Player player, int start) {
+        String name = player.getName();
+        String flagEntry = name + "#" + start;
+        if (score(OBJ_BLOCKFLAG, flagEntry) == 1) {
+            return;
+        }
+        setScore(OBJ_BLOCKFLAG, flagEntry, 1); // помечаем ДО начисления — исключает двойную выдачу
+        int reward = blockRewardOf(start);
+        if (reward > 0) {
+            addScore(OBJ_REPUTATION, name, reward);
+            addScore(OBJ_REPTOTAL, name, reward);
+            updateAllRanks();
+        }
+        int blockNum = start / blockSize + 1;
+        String rewardStr = reward > 0 ? rewardAmountText(reward) : "";
+        player.sendMessage("§8[§6Острова§8] §a✔ §fБлок " + blockNum + " пройден!"
+                + (reward > 0 ? " §7Награда: " + rewardStr : ""));
+        if (reward > 0) {
+            player.sendTitle("§a✔ §fБлок пройден!", rewardStr, 10, 60, 20);
+        }
+        getLogger().info("[Quest] " + name + " завершил блок " + blockNum + "/" + totalBlocks()
+                + " (награда: +" + reward + " " + currencyGenitive + ").");
+    }
+
+    /** ОБЩАЯ награда блока (берётся с первого квеста блока) либо 0. */
+    private int blockRewardOf(int start) {
+        if (start < 0 || start >= quests.size()) {
+            return 0;
+        }
+        return quests.get(start).blockReward;
+    }
+
+    /** Обучающая подсказка блока (берётся с первого квеста блока) либо null. */
+    private String blockHintOf(int start) {
+        if (start < 0 || start >= quests.size()) {
+            return null;
+        }
+        return quests.get(start).blockHint;
+    }
+
+    /** Строка «Награда: +N Репутация» для сайдбара/чата либо "" (награды нет). */
+    private String blockRewardLine(OfflinePlayer player) {
+        if (player == null) {
+            return "";
+        }
+        return blockRewardText(normalizeStart(score("qidx", player.getName())));
+    }
+
+    private String blockRewardText(int start) {
+        int reward = blockRewardOf(start);
+        if (reward <= 0) {
+            return "";
+        }
+        return "§7Награда: §6+" + reward + " §7" + currencyName;
+    }
+
+    /** Строка «Награда: +N Репутация» для ГОЛОГРАММЫ (значение выделено жирным золотым). */
+    private String holoBlockRewardLine(OfflinePlayer player) {
+        if (player == null) {
+            return "";
+        }
+        int reward = blockRewardOf(normalizeStart(score("qidx", player.getName())));
+        if (reward <= 0) {
+            return "";
+        }
+        return "§7Награда: §6§l+" + reward + " §7" + currencyName;
     }
 
     /**
@@ -771,14 +940,15 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return total;
     }
 
+    /**
+     * Завершение ОДНОГО задания блока. Репутация здесь НЕ начисляется — она
+     * начисляется один раз за весь блок (grantBlockReward), когда выполнены все
+     * задания блока. Здесь только: флаг выполнения, опыт, команды-награды
+     * (выдача предметов) и уведомление о выполненном задании.
+     */
     private void completeQuest(Player player, int index, Quest q) {
         String name = player.getName();
         setScore(doneObjective(index), name, 1);
-        if (q.rewardReputation != 0) {
-            addScore(OBJ_REPUTATION, name, q.rewardReputation);
-            addScore(OBJ_REPTOTAL, name, q.rewardReputation);
-            updateAllRanks();
-        }
         if (q.rewardXp > 0) {
             player.giveExp(q.rewardXp);
         }
@@ -792,8 +962,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
         }
         showQuestComplete(player, q);
-        getLogger().info("[Quest] " + name + " выполнил квест «" + q.label + "» (" + currencyName + "=" + q.rewardReputation
-                + ", xp=" + q.rewardXp + ", команд=" + q.rewardCommands.size() + ").");
+        getLogger().info("[Quest] " + name + " выполнил задание «" + q.label + "» (" + q.id
+                + ", команд=" + q.rewardCommands.size() + ").");
     }
 
     /**
@@ -809,7 +979,7 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             r.type = "toast";
             r.tag = "Острова";
             r.label = q.label;
-            r.toastDescription = "§e{label} §8• §7Награда: {reward}";
+            r.toastDescription = "§e{label}";
         }
         dispatch(r, player, q.label, rewardText(q), "quests/" + q.id);
     }
@@ -1308,13 +1478,16 @@ public class BodaYanHud extends JavaPlugin implements Listener {
         return "§7• " + q.label + " §e" + score(progressObjective(idx), player.getName()) + "§7/§e" + q.amount;
     }
 
-    /** Строка награды для слота активного блока. */
+    /**
+     * Строка награды для слота активного блока. С наградой на уровне БЛОКА
+     * (а не отдельного задания) она выводится ОДНА — у первого слота; для
+     * остальных слотов возвращается пустая строка.
+     */
     private String rewardLine(OfflinePlayer player, int slot) {
-        int idx = questIndex(player, slot);
-        if (idx < 0) {
+        if (slot != 1) {
             return "";
         }
-        return "§8▸ §7Награда: " + rewardText(quests.get(idx));
+        return blockRewardLine(player);
     }
 
     /**
@@ -1335,41 +1508,130 @@ public class BodaYanHud extends JavaPlugin implements Listener {
     }
 
     /**
-     * Минималистичная строка награды для ГОЛОГРАММЫ: без слова «Награда».
-     * Числовое значение выделено золотым, пояснение приглушено серым.
+     * Строка награды блока для ГОЛОГРАММЫ. Показывается ОДНА строка у первого
+     * слота («Награда блока: +N Репутация»); у остальных слотов — пусто.
      */
     private String holoRewardLine(OfflinePlayer player, int slot) {
-        int idx = questIndex(player, slot);
-        if (idx < 0) {
+        if (slot != 1) {
             return "";
         }
-        Quest q = quests.get(idx);
-        if (q.rewardLabel != null && !q.rewardLabel.isEmpty()) {
-            return "§8" + q.rewardLabel;
-        }
-        List<String> parts = new ArrayList<>();
-        if (q.rewardReputation > 0) {
-            parts.add("§8+§6§l" + q.rewardReputation + " §8" + currencyGenitive);
-        }
-        if (q.rewardXp > 0) {
-            parts.add("§8+§6§l" + q.rewardXp + " §8опыта");
-        }
-        if (parts.isEmpty()) {
-            return q.rewardCommands.isEmpty() ? "§8—" : "§8предметы";
-        }
-        return String.join(" §8• ", parts);
+        return holoBlockRewardLine(player);
     }
 
-    /** Подсказка под голограммой: показывается только для первого блока. */
-    private String hintLine(OfflinePlayer player) {
+    /**
+     * Текст подсказки активного блока одной строкой (block-hint первого квеста
+     * блока). Если у блока подсказка не задана — для первого блока сохраняется
+     * прежний общий текст, для остальных блоков строка пустая.
+     */
+    private String hintText(OfflinePlayer player) {
         if (player == null || quests.isEmpty()) {
             return "";
         }
         int start = normalizeStart(score("qidx", player.getName()));
+        String hint = blockHintOf(start);
+        if (hint != null && !hint.isEmpty()) {
+            return hint;
+        }
         if (start != 0) {
             return "";
         }
         return "§8Выполни 3 задания, откроются новые";
+    }
+
+    /** Подсказка одной строкой (плейсхолдер %bodayanhud_qhint%). */
+    private String hintLine(OfflinePlayer player) {
+        return hintText(player);
+    }
+
+    /**
+     * Подсказка, разбитая на строки по ширине (голограмма: %bodayanhud_qhint1%,
+     * %bodayanhud_qhint2%, …). DecentHolograms НЕ переносит длинный текст сам,
+     * поэтому перенос делается здесь — каждая строка = отдельный элемент голограммы.
+     */
+    private List<String> hintLines(OfflinePlayer player) {
+        return wrapStyled(hintText(player), HINT_WRAP_WIDTH);
+    }
+
+    /**
+     * Переносит текст с §-кодами по ширине maxVisible ВИДИМЫХ символов, сохраняя
+     * цвета: активный цвет повторяется в начале новой строки. Перенос — по пробелам;
+     * слишком длинное слово режется принудительно. Явные «\n» тоже учитываются.
+     */
+    private static List<String> wrapStyled(String text, int maxVisible) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            return out;
+        }
+        StringBuilder line = new StringBuilder();
+        String color = "";
+        int visible = 0;
+        int lastSpace = -1; // позиция в строке сразу после последнего пробела
+        int i = 0;
+        int n = text.length();
+        while (i < n) {
+            char c = text.charAt(i);
+            if (c == '§' && i + 1 < n) {
+                String code = text.substring(i, i + 2);
+                line.append(code);
+                char k = Character.toLowerCase(code.charAt(1));
+                if (k == 'r') {
+                    color = "";
+                } else if ((k >= '0' && k <= '9') || (k >= 'a' && k <= 'f')) {
+                    color = code;
+                }
+                i += 2;
+                continue;
+            }
+            if (c == '\n') {
+                out.add(line.toString());
+                line.setLength(0);
+                line.append(color);
+                visible = 0;
+                lastSpace = -1;
+                i++;
+                continue;
+            }
+            line.append(c);
+            if (c == ' ') {
+                lastSpace = line.length();
+            }
+            visible++;
+            i++;
+            if (visible >= maxVisible) {
+                if (lastSpace > 0) {
+                    String full = line.toString();
+                    String head = full.substring(0, lastSpace);
+                    String tail = full.substring(lastSpace);
+                    out.add(head);
+                    line.setLength(0);
+                    line.append(color).append(tail);
+                    visible = visibleLen(tail);
+                } else {
+                    out.add(line.toString());
+                    line.setLength(0);
+                    line.append(color);
+                    visible = 0;
+                }
+                lastSpace = -1;
+            }
+        }
+        if (line.length() > 0) {
+            out.add(line.toString());
+        }
+        return out;
+    }
+
+    /** Число видимых символов строки (без §-кодов). */
+    private static int visibleLen(String s) {
+        int v = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) == '§' && i + 1 < s.length()) {
+                i++;
+            } else {
+                v++;
+            }
+        }
+        return v;
     }
 
     private final class HudExpansion extends PlaceholderExpansion {
@@ -1438,6 +1700,28 @@ public class BodaYanHud extends JavaPlugin implements Listener {
             }
             if (p.equals("qhint")) {
                 return hintLine(player);
+            }
+            if (p.startsWith("qhint")) {
+                // %bodayanhud_qhintN% — N-я строка перенесённой подсказки (для голограммы).
+                int n;
+                try {
+                    n = Integer.parseInt(p.substring(5));
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+                List<String> hls = hintLines(player);
+                if (n < 1 || n > hls.size()) {
+                    return "";
+                }
+                return hls.get(n - 1);
+            }
+            if (p.equals("qblkreward")) {
+                // Награда активного блока (для сайдбара TAB): «Награда: +N ...».
+                return blockRewardLine(player);
+            }
+            if (p.equals("hblkreward")) {
+                // Награда активного блока (для голограммы): «Награда: +N ...».
+                return holoBlockRewardLine(player);
             }
             if (p.equals("qall_done")) {
                 return player == null ? "false" : (allDone(player.getName()) ? "true" : "false");
@@ -1534,11 +1818,8 @@ public class BodaYanHud extends JavaPlugin implements Listener {
                     return true;
                 }
                 String target = args[1];
-                setScore("qidx", target, 0);
-                for (int i = 0; i < quests.size(); i++) {
-                    setScore(progressObjective(i), target, 0);
-                    setScore(doneObjective(i), target, 0);
-                }
+                purgePlayerQuestFlags(target);
+                setScore(OBJ_QUESTVER, target, questLayoutHash);
                 sender.sendMessage("§aПрогресс квестов сброшен: " + target + ".");
                 return true;
             case "notify":

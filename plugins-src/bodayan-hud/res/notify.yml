@@ -86,3 +86,15 @@ notifications:
     chat:
       enabled: false
       format: "§8[§6Мельница§8] §a✔ §fСбор завершён §7— §f{detail}"
+
+  # --- Ежедневный квестодатель (CustomNPCs: daily_npc.js). Индивидуальная плашка. ---
+  daily:
+    type: toast
+    tag: "Ежедневка"
+    label: "Ежедневное задание"
+    icon: "minecraft:clock"
+    toast:
+      description: "§eЕжедневка §8• §7Задание выполнено"
+    chat:
+      enabled: false
+      format: "§8[§6Ежедневка§8] §a✔ §fЗадание выполнено §7— награда: §f{detail}"
