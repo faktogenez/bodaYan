@@ -252,6 +252,12 @@
       "size": 570
     },
     {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_daily.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_daily.png",
+      "sha1": "e06bbde74b2420e8a67aa7f5eff99a9f04f485c0",
+      "size": 219936
+    },
+    {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_engineer.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_engineer.png",
       "sha1": "8fd8f1d8780945f389c00f282756e948f27b9fef",
