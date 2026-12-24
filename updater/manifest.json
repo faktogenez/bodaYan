@@ -276,6 +276,48 @@
       "size": 251046
     },
     {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_trophy.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_trophy.png",
+      "sha1": "bc6bd920ce679fee5cf57d977fc8faa38b4c529c",
+      "size": 256414
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_fb_common.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_fb_common.png",
+      "sha1": "3ab5e3ca920f719a445143295dbbb9df64f4e21e",
+      "size": 161358
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_fb_rare.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_fb_rare.png",
+      "sha1": "d1de09939099a3dcd6e80aadcbe7fee4bc343fdb",
+      "size": 149121
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_gr_common.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_gr_common.png",
+      "sha1": "fa835bbec8adedad3a5d85a860f4fd5666a87abb",
+      "size": 174976
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_gr_rare.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_gr_rare.png",
+      "sha1": "79d715795100ae9cc7aecb1cba9ca5d3b33a8500",
+      "size": 132507
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_wm_common.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_wm_common.png",
+      "sha1": "15d8a62c03e894f01736ed9dc2b49573b849afc6",
+      "size": 251593
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/trophy_wm_rare.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__trophy_wm_rare.png",
+      "sha1": "93177d0f0a69f249ceb1ead77babaa412c142843",
+      "size": 201776
+    },
+    {
       "path": "customnpcs/pack.mcmeta",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__pack.mcmeta",
       "sha1": "485e37a760a3a42c843330af9c5a4fcf7d2da43c",
