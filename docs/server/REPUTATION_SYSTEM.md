@@ -87,7 +87,7 @@ sources:
   miller_quest:         { enabled: true,  points: 12 }
   miller_contribution:  { enabled: true,  points: 2  }   # ×число порций вклада
   daily_quest:          { enabled: true,  points: 1  }   # ежедневки: очки = множитель = колонка rep из daily_quests.tsv
-  event_trophy_sale:    { enabled: true,  points: 1  }   # редкая репутация за трофеи (по умолчанию не начисляется: rep=0 в buyer_goods.tsv)
+  event_trophy_sale:    { enabled: true,  points: 1  }   # редкая репутация за трофеи; НПС «КУПЛЮ ТРОФЕИ» её НЕ начисляет (только монеты)
   daily_login:          { enabled: false, points: 5 }   # пример выключенного источника
 ```
 
@@ -227,7 +227,7 @@ item | count | chance | command | coins | reputation | xp
   `plugins/TAB/config.yml`.
 - Скрипты НПС: `world/customnpcs/scripts/ecmascript/{fisher,engineer,miller,seller}_npc.js`,
   `{daily,buyer,cosmetics}_npc.js` и таблицы `*_loot.tsv` / `daily_quests.tsv` /
-  `buyer_goods.tsv` / `cosmetics_goods.tsv`.
+  `trophy_goods.tsv` / `cosmetics_goods.tsv`.
 - Датапак: `world/datapacks/zzz_hud/data/hud/functions/{load,done_island_quest,mill_donate}.mcfunction`.
 - Датапак `bodayan_quests` (advancement-тосты) генерируется плагином при старте и
   автоматически содержит новую терминологию.
