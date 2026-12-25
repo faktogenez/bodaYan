@@ -73,43 +73,42 @@ function parseTsv(text) {
     return { directives, rows };
 }
 
-// Разбор спецификации предмета: "minecraft:gold_nugget{EventTrophyCommon:1b}"
-// -> { name: "minecraft:gold_nugget", tagKey: "EventTrophyCommon" }.
+// Разбор спецификации предмета: "minecraft:nautilus_shell{FbTrophyRare:1b,TrophyMark:1b}"
+// -> { name: "minecraft:nautilus_shell", nbtBody: "FbTrophyRare:1b,TrophyMark:1b" }.
+// В фигурных скобках может быть НЕСКОЛЬКО меток (уникальная метка эвента +
+// общий маркер TrophyMark) — берём всё тело целиком.
 function parseItemSpec(spec) {
     const s = String(spec).trim();
     const br = s.indexOf("{");
-    if (br < 0) return { name: s, tagKey: "" };
+    if (br < 0) return { name: s, nbtBody: "" };
     const close = s.indexOf("}", br);
     const body = close > br ? s.substring(br + 1, close) : s.substring(br + 1);
-    return { name: s.substring(0, br).trim(), tagKey: body.split(":")[0].trim() };
+    return { name: s.substring(0, br).trim(), nbtBody: body.trim() };
 }
 
-// NBT-тег трофея (метка + unbreakable-маскировка, как у остальных трофеев сервера).
-function trophyNbt(tagKey) {
-    return "{" + tagKey + ":1b,Enchantments:[{id:\"minecraft:unbreaking\",lvl:1}],HideFlags:1}";
+// NBT-тег трофея: метки из SSOT + «свечение» (пустой энчант Enchantments:[{}]).
+// HideFlags:1 скрывает строку энчанта в подсказке — свечение остаётся как
+// отличительный знак трофея, но списка зачарований не видно.
+function trophyNbt(nbtBody) {
+    const tags = nbtBody ? nbtBody + "," : "";
+    return "{" + tags + "Enchantments:[{}],HideFlags:1}";
 }
 
 function entryFor(g, rare, weight) {
     const spec = parseItemSpec(g.item);
     const color = rare ? "gold" : "yellow";
-    const lore = rare
-        ? [
-            { text: "Редкий трофей ивента «" + g.event + "»", color: "yellow", italic: false },
-            { text: "Редкий дроп с мобов-засад", color: "gray", italic: false },
-            { text: "Продай НПС «КУПЛЮ ТРОФЕИ» на спавне", color: "gray", italic: false }
-        ]
-        : [
-            { text: "Общий трофей всех ивентов", color: "yellow", italic: false },
-            { text: "Падает с мобов-засад", color: "gray", italic: false },
-            { text: "Продай НПС «КУПЛЮ ТРОФЕИ» на спавне", color: "gray", italic: false }
-        ];
+    // Отличительное описание трофея: строка эвента + явный знак трофея.
+    const lore = [
+        { text: "Трофей · " + g.event },
+        { text: "Отличительный знак ивента" }
+    ];
     return {
         type: "minecraft:item",
         name: spec.name,
         weight,
         functions: [
             { function: "minecraft:set_count", count: { min: 1, max: 1 } },
-            { function: "minecraft:set_nbt", tag: trophyNbt(spec.tagKey) },
+            { function: "minecraft:set_nbt", tag: trophyNbt(spec.nbtBody) },
             { function: "minecraft:set_name", name: { text: g.fullname, color, bold: true, italic: false } },
             { function: "minecraft:set_lore", lore }
         ]
