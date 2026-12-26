@@ -36,7 +36,13 @@ const INCLUDE_FILES = [
 // Пути — относительно игровой папки, как в поле "path" файлов.
 const OBSOLETE_FILES = [
   "mods/WorldEdit-CUI-FE3-1.16.5-3.0.9.jar",
-  "mods/CustomNPCs-1.16.5-BRP-0.0.27.jar"
+  "mods/CustomNPCs-1.16.5-BRP-0.0.27.jar",
+  // Спрайты старого набора из 6 трофеев (по 2 на эвент). В финальном наборе 2x2
+  // используются только trophy_<id>_rare.png + trophy_event_common.png, поэтому
+  // «общие» спрайты удалены из модпака, а у клиентов — вычищаются при обновлении.
+  "customnpcs/assets/customnpcs/textures/gui/trophy_fb_common.png",
+  "customnpcs/assets/customnpcs/textures/gui/trophy_gr_common.png",
+  "customnpcs/assets/customnpcs/textures/gui/trophy_wm_common.png"
 ];
 
 const DEFAULT_BASE_URL = "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2";
