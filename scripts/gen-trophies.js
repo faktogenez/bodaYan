@@ -9,8 +9,8 @@
 //  в рантайме — так цена и награда берутся из одного источника.
 //
 //  Что генерирует: в каждом датапаке ивента — death-loot-таблицу мобов-засад
-//  с ДВУМЯ трофейными позициями (редкий трофей ивента + общий «Жетон»),
-//  шанс срабатывания пула = @mob_trophy_drop_chance (0.30 = 30%, редкий дроп).
+//  с ЕДИНСТВЕННОЙ позицией — общий «Жетон» (трофеи победы с мобов НЕ падают),
+//  шанс срабатывания пула = @mob_trophy_drop_chance (0.30 = 30%).
 //
 //  Запуск:  node scripts/gen-trophies.js        (или: npm run gen:trophies)
 //  Корень сервера переопределяется переменной окружения SERVER_ROOT.
@@ -29,19 +29,16 @@ const TSV_REL = "world/customnpcs/scripts/ecmascript/trophy_goods.tsv";
 
 // Карта ивентов: префикс id трофея -> датапак / namespace / имя лут-таблицы мобов.
 const EVENTS = [
-    { key: "fb", pack: "zzz_custom_fishing", ns: "fishing_bonus", mobTable: "catch_mob" },
-    { key: "gr", pack: "zzz_gold_rush",     ns: "gold_rush",     mobTable: "mining_mob" },
-    { key: "wm", pack: "zzz_windmill",      ns: "windmill",      mobTable: "harvest_mob" }
+    { pack: "zzz_custom_fishing", ns: "fishing_bonus", mobTable: "catch_mob" },
+    { pack: "zzz_gold_rush",      ns: "gold_rush",     mobTable: "mining_mob" },
+    { pack: "zzz_windmill",       ns: "windmill",      mobTable: "harvest_mob" }
 ];
 
 // Идентификатор общего трофея (id в TSV), присутствующего во ВСЕХ ивентах.
 const COMMON_ID = "event_common";
 
-// Веса ролла внутри пула: Жетон доминирует, редкий трофей — редкая позиция.
-// (Жетон «гарантированно присутствует в пуле» — как позиция таблицы.)
-const WEIGHT_RARE = 1;
-const WEIGHT_COMMON = 5;
-
+// Вес позиции не нужен: в пуле ровно ОДИН предмет («Жетон») — при срабатывании
+// пула он выпадает всегда.
 const DEFAULT_DROP_CHANCE = 0.30;
 
 // --- Парсинг SSOT ------------------------------------------------------------
@@ -94,9 +91,8 @@ function trophyNbt(nbtBody) {
     return "{" + tags + "Enchantments:[{}],HideFlags:1}";
 }
 
-function entryFor(g, rare, weight) {
+function entryFor(g) {
     const spec = parseItemSpec(g.item);
-    const color = rare ? "gold" : "yellow";
     // Отличительное описание трофея: строка эвента + явный знак трофея.
     const lore = [
         { text: "Трофей · " + g.event },
@@ -105,17 +101,16 @@ function entryFor(g, rare, weight) {
     return {
         type: "minecraft:item",
         name: spec.name,
-        weight,
         functions: [
             { function: "minecraft:set_count", count: { min: 1, max: 1 } },
             { function: "minecraft:set_nbt", tag: trophyNbt(spec.nbtBody) },
-            { function: "minecraft:set_name", name: { text: g.fullname, color, bold: true, italic: false } },
+            { function: "minecraft:set_name", name: { text: g.fullname, color: "yellow", bold: true, italic: false } },
             { function: "minecraft:set_lore", lore }
         ]
     };
 }
 
-function buildLootTable(rare, common, chance) {
+function buildLootTable(common, chance) {
     return {
         pools: [
             {
@@ -124,8 +119,7 @@ function buildLootTable(rare, common, chance) {
                     { condition: "minecraft:random_chance", chance }
                 ],
                 entries: [
-                    entryFor(common, false, WEIGHT_COMMON),
-                    entryFor(rare, true, WEIGHT_RARE)
+                    entryFor(common)
                 ]
             }
         ]
@@ -155,16 +149,11 @@ function main() {
 
     console.log("[gen-trophies] SSOT: " + tsvPath);
     console.log("[gen-trophies] Шанс дропа трофея с мобов: " + chance + " (" + Math.round(chance * 100) + "%)");
-    console.log("[gen-trophies] Ролл пула: Жетон вес " + WEIGHT_COMMON + " / редкий вес " + WEIGHT_RARE);
+    console.log("[gen-trophies] Позиция пула: только " + common.fullname + " (редкие трофеи с мобов не падают)");
 
     let written = 0;
     for (const ev of EVENTS) {
-        const rare = rows.find(r => r.id.indexOf(ev.key + "_") === 0 && r.id.indexOf("rare") >= 0);
-        if (!rare) {
-            console.error("  ! [" + ev.ns + "] не найден редкий трофей (id " + ev.key + "_rare) — пропуск");
-            continue;
-        }
-        const table = buildLootTable(rare, common, chance);
+        const table = buildLootTable(common, chance);
         const outPath = path.join(
             SERVER_ROOT, "world", "datapacks", ev.pack,
             "data", ev.ns, "loot_tables", ev.mobTable + ".json"
@@ -172,7 +161,7 @@ function main() {
         fs.mkdirSync(path.dirname(outPath), { recursive: true });
         fs.writeFileSync(outPath, JSON.stringify(table, null, 2) + "\n", "utf8");
         written++;
-        console.log("  \u2713 [" + ev.ns + "] " + rare.fullname + " + " + common.fullname +
+        console.log("  \u2713 [" + ev.ns + "] " + common.fullname +
             " -> " + path.relative(SERVER_ROOT, outPath).replace(/\\/g, "/"));
     }
 
