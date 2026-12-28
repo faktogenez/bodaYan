@@ -257,8 +257,8 @@
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_daily.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_daily.png",
-      "sha1": "e06bbde74b2420e8a67aa7f5eff99a9f04f485c0",
-      "size": 219936
+      "sha1": "7c21c97ee0be8ea3f0b614f08c638e99df326e6b",
+      "size": 1461104
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_engineer.png",
@@ -275,14 +275,14 @@
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_miller.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_miller.png",
-      "sha1": "cda7c14a058cb35fe8fa16b65d949f922220e6a9",
-      "size": 251046
+      "sha1": "b48b62bbd1e1b11308d0f855cb958fde608c6566",
+      "size": 1580108
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_trophy.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_trophy.png",
-      "sha1": "bc6bd920ce679fee5cf57d977fc8faa38b4c529c",
-      "size": 256414
+      "sha1": "92a53a354a0aa437cc962da35c5d7ba2ecb41ef7",
+      "size": 1498566
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/trophy_event_common.png",
