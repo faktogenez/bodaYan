@@ -9,6 +9,12 @@
   ],
   "files": [
     {
+      "path": "mods/AnimePets-4.6.9-1.16.5.jar",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__AnimePets-4.6.9-1.16.5.jar",
+      "sha1": "4bd6c511950e5757fe0219e51df9321032fb5f3c",
+      "size": 1236606
+    },
+    {
       "path": "mods/apple-autojoin-1.0.0.jar",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__apple-autojoin-1.0.0.jar",
       "sha1": "729edacb0df8b5a11b463eac6b73bdcde1818016",
@@ -277,6 +283,12 @@
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_miller.png",
       "sha1": "b48b62bbd1e1b11308d0f855cb958fde608c6566",
       "size": 1580108
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_shop.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_shop.png",
+      "sha1": "d5ddf38b552f67f3e27816fc6ebe5508f296212f",
+      "size": 1541771
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_trophy.png",
