@@ -1,0 +1,364 @@
+{
+  "parent": "minecraft:block/block",
+  "gui_light": "front",
+  "textures": {
+    "hat": "minecraft:block/black_concrete",
+    "gold": "minecraft:block/gold_block",
+    "bone": "minecraft:block/bone_block",
+    "eye": "minecraft:block/coal_block"
+  },
+  "elements": [
+    {
+      "from": [
+        -10,
+        4,
+        -10
+      ],
+      "to": [
+        10,
+        6,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hat"
+        },
+        "up": {
+          "texture": "#hat"
+        },
+        "north": {
+          "texture": "#hat"
+        },
+        "south": {
+          "texture": "#hat"
+        },
+        "east": {
+          "texture": "#hat"
+        },
+        "west": {
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "from": [
+        -6,
+        6,
+        -6
+      ],
+      "to": [
+        6,
+        12,
+        6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hat"
+        },
+        "up": {
+          "texture": "#hat"
+        },
+        "north": {
+          "texture": "#hat"
+        },
+        "south": {
+          "texture": "#hat"
+        },
+        "east": {
+          "texture": "#hat"
+        },
+        "west": {
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "from": [
+        -10,
+        6,
+        -10
+      ],
+      "to": [
+        -7.5,
+        15,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hat"
+        },
+        "up": {
+          "texture": "#hat"
+        },
+        "north": {
+          "texture": "#hat"
+        },
+        "south": {
+          "texture": "#hat"
+        },
+        "east": {
+          "texture": "#hat"
+        },
+        "west": {
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        6,
+        -10
+      ],
+      "to": [
+        10,
+        15,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hat"
+        },
+        "up": {
+          "texture": "#hat"
+        },
+        "north": {
+          "texture": "#hat"
+        },
+        "south": {
+          "texture": "#hat"
+        },
+        "east": {
+          "texture": "#hat"
+        },
+        "west": {
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "from": [
+        -10,
+        6,
+        -10
+      ],
+      "to": [
+        10,
+        6.6,
+        -9.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#gold"
+        },
+        "up": {
+          "texture": "#gold"
+        },
+        "north": {
+          "texture": "#gold"
+        },
+        "south": {
+          "texture": "#gold"
+        },
+        "east": {
+          "texture": "#gold"
+        },
+        "west": {
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        -10,
+        6,
+        9.4
+      ],
+      "to": [
+        10,
+        6.6,
+        10
+      ],
+      "faces": {
+        "down": {
+          "texture": "#gold"
+        },
+        "up": {
+          "texture": "#gold"
+        },
+        "north": {
+          "texture": "#gold"
+        },
+        "south": {
+          "texture": "#gold"
+        },
+        "east": {
+          "texture": "#gold"
+        },
+        "west": {
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        -10,
+        6,
+        -9.4
+      ],
+      "to": [
+        -9.4,
+        6.6,
+        9.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#gold"
+        },
+        "up": {
+          "texture": "#gold"
+        },
+        "north": {
+          "texture": "#gold"
+        },
+        "south": {
+          "texture": "#gold"
+        },
+        "east": {
+          "texture": "#gold"
+        },
+        "west": {
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        9.4,
+        6,
+        -9.4
+      ],
+      "to": [
+        10,
+        6.6,
+        9.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#gold"
+        },
+        "up": {
+          "texture": "#gold"
+        },
+        "north": {
+          "texture": "#gold"
+        },
+        "south": {
+          "texture": "#gold"
+        },
+        "east": {
+          "texture": "#gold"
+        },
+        "west": {
+          "texture": "#gold"
+        }
+      }
+    },
+    {
+      "from": [
+        -2.5,
+        7,
+        -7.4
+      ],
+      "to": [
+        2.5,
+        11,
+        -6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bone"
+        },
+        "up": {
+          "texture": "#bone"
+        },
+        "north": {
+          "texture": "#bone"
+        },
+        "south": {
+          "texture": "#bone"
+        },
+        "east": {
+          "texture": "#bone"
+        },
+        "west": {
+          "texture": "#bone"
+        }
+      }
+    },
+    {
+      "from": [
+        -1.9,
+        8.4,
+        -7.7
+      ],
+      "to": [
+        -0.6,
+        9.7,
+        -7.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#eye"
+        },
+        "up": {
+          "texture": "#eye"
+        },
+        "north": {
+          "texture": "#eye"
+        },
+        "south": {
+          "texture": "#eye"
+        },
+        "east": {
+          "texture": "#eye"
+        },
+        "west": {
+          "texture": "#eye"
+        }
+      }
+    },
+    {
+      "from": [
+        0.6,
+        8.4,
+        -7.7
+      ],
+      "to": [
+        1.9,
+        9.7,
+        -7.4
+      ],
+      "faces": {
+        "down": {
+          "texture": "#eye"
+        },
+        "up": {
+          "texture": "#eye"
+        },
+        "north": {
+          "texture": "#eye"
+        },
+        "south": {
+          "texture": "#eye"
+        },
+        "east": {
+          "texture": "#eye"
+        },
+        "west": {
+          "texture": "#eye"
+        }
+      }
+    }
+  ]
+}

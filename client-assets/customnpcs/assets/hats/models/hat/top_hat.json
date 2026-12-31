@@ -1,0 +1,107 @@
+{
+  "parent": "minecraft:block/block",
+  "gui_light": "front",
+  "textures": {
+    "hat": "minecraft:block/black_concrete",
+    "brim": "minecraft:block/gray_concrete",
+    "band": "minecraft:block/red_concrete"
+  },
+  "elements": [
+    {
+      "from": [
+        -9.5,
+        4,
+        -9.5
+      ],
+      "to": [
+        9.5,
+        6,
+        9.5
+      ],
+      "faces": {
+        "down": {
+          "texture": "#brim"
+        },
+        "up": {
+          "texture": "#brim"
+        },
+        "north": {
+          "texture": "#brim"
+        },
+        "south": {
+          "texture": "#brim"
+        },
+        "east": {
+          "texture": "#brim"
+        },
+        "west": {
+          "texture": "#brim"
+        }
+      }
+    },
+    {
+      "from": [
+        -6,
+        6,
+        -6
+      ],
+      "to": [
+        6,
+        17,
+        6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#hat"
+        },
+        "up": {
+          "texture": "#hat"
+        },
+        "north": {
+          "texture": "#hat"
+        },
+        "south": {
+          "texture": "#hat"
+        },
+        "east": {
+          "texture": "#hat"
+        },
+        "west": {
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "from": [
+        -6.5,
+        6,
+        -6.5
+      ],
+      "to": [
+        6.5,
+        9.5,
+        6.5
+      ],
+      "faces": {
+        "down": {
+          "texture": "#band"
+        },
+        "up": {
+          "texture": "#band"
+        },
+        "north": {
+          "texture": "#band"
+        },
+        "south": {
+          "texture": "#band"
+        },
+        "east": {
+          "texture": "#band"
+        },
+        "west": {
+          "texture": "#band"
+        }
+      }
+    }
+  ]
+}

@@ -10,8 +10,10 @@ build/
 .electron-builder-cache/
 .eb-cache/
 
-# Игровые файлы (скачиваются динамически, не коммитятся)
-minecraft/
+# Игровые файлы (скачиваются динамически, не коммитятся).
+# Якорь "/" — игнорируется только КОРНЕВАЯ папка minecraft/,
+# чтобы не скрывать SSOT client-assets/**/assets/minecraft/.
+/minecraft/
 
 # Пользовательские фоны лаунчера (в dev DATA_DIR = корень проекта), не коммитятся
 /backgrounds/
@@ -24,6 +26,9 @@ mods-src/**/out/
 
 # Вывод сборки серверных плагинов (plugins-src/**/out, генерируется build.ps1, не коммитится)
 plugins-src/**/out/
+
+# Gradle-кэш (dev/**/.gradle, генерируется ForgeGradle, не коммитится)
+**/.gradle/
 
 # Логи и краш-дампы
 logs/

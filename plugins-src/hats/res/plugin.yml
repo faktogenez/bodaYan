@@ -1,0 +1,17 @@
+name: Hats
+version: 1.0.0
+main: ru.skyblock.hats.Hats
+api-version: 1.16
+authors: [AppleLauncher]
+description: Серверный 3D-гардероб косметических шляп через ресурспак (видно всем, без клиентских модов).
+commands:
+  hats:
+    description: Гардероб шляп
+    usage: /hats [list|remove|reload|give <player> <id>]
+permissions:
+  hats.use:
+    description: Доступ к гардеробу шляп
+    default: true
+  hats.admin:
+    description: Выдача и управление шляпами
+    default: op

@@ -15,6 +15,7 @@
     "build:jre": "node scripts/build-jre.js",
     "manifest": "node scripts/gen-manifest.js",
     "gen:trophies": "node scripts/gen-trophies.js",
+    "gen:hats": "node scripts/gen-hats.js",
     "publish:modpack": "node scripts/publish-modpack.js",
     "pack": "electron-builder --dir",
     "dist": "node scripts/build-jre.js && electron-builder --win portable",
