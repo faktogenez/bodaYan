@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "ru.applelauncher.customcapes.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "minVersion": "0.8",
+  "client": [
+    "AbstractClientPlayerEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
