@@ -84,6 +84,26 @@ function run(cmd, cmdArgs) {
     // 4) Загрузить ассеты. gh принимает несколько файлов за раз.
     run("gh", ["release", "upload", tag, "--repo", repo, "--clobber", ...assets]);
     console.log(`[publish] готово: ${assets.length} ассет(ов) в релизе ${tag} (${repo})`);
+
+    // 5) Серверный ресурспак шляп (assets/hats + override minecraft:item/paper).
+    //    Папка customnpcs имеет низший приоритет и НЕ может переопределить
+    //    minecraft:item/paper (см. шапку gen-hats.js). Нужен канал высокого
+    //    приоритета — серверный ресурспак (server.properties resource-pack=).
+    //    Держим его в ОТДЕЛЬНОМ стабильном релизе, чтобы пересоздание релиза
+    //    модпака (шаг 3) его не затрагивало.
+    const hatsZip = path.join(ROOT, "client-assets", "hats-resourcepack.zip");
+    if (fs.existsSync(hatsZip)) {
+      const hatsTag = "hats-pack-v1";
+      const hv = spawnSync("gh", ["release", "view", hatsTag, "--repo", repo], { stdio: "ignore", shell: false });
+      if (hv.status !== 0) {
+        run("gh", ["release", "create", hatsTag, "--repo", repo,
+          "--title", `Hats pack ${hatsTag}`, "--notes", "Серверный ресурспак косметических 3D-шляп", "--prerelease"]);
+      }
+      run("gh", ["release", "upload", hatsTag, "--repo", repo, "--clobber", hatsZip]);
+      console.log(`[publish] ресурспак шляп загружен: ${hatsTag}`);
+    } else {
+      console.warn("[publish] нет", hatsZip, "— запусти npm run gen:hats");
+    }
   } finally {
     try { fs.rmSync(stage, { recursive: true, force: true }); } catch (_) { /* некритично */ }
   }

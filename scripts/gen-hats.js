@@ -4,8 +4,19 @@
 //  gen-hats.js — генератор клиентских моделей 4 косметических 3D-шляп.
 //
 //  Шляпы рендерятся на голове игрока БЕЗ клиентских модов — только ресурспак.
-//  Канал доставки: папка customnpcs (монтируется модом CustomNPCs как ресурспак)
-//  + манифест лаунчера (INCLUDE_DIRS = mods, customnpcs).
+//
+//  ВАЖНО о каналах доставки (проверено байткодом 1.16.5):
+//   * Папка customnpcs монтируется модом CustomNPCs как ресурспак, но миксин
+//     SimpleReloadableResourceManagerMixin2 добавляет её в TAIL метода clear(),
+//     то есть ПЕРВОЙ в список. FallbackResourceManager выбирает ресурс перебором
+//     С КОНЦА списка (последний добавленный = высший приоритет), поэтому у папки
+//     customnpcs САМЫЙ НИЗКИЙ приоритет: новые namespace'ы она раздаёт (GUI-панели,
+//     трофеи), а переопределить minecraft:item/paper НЕ может — на голове
+//     остаётся ванильный «лист бумаги» (белый прямоугольник).
+//   * Для override ванильного paper нужен канал с высоким приоритетом — серверный
+//     ресурспак (server.properties resource-pack=). Клиент добавляет его с
+//     ResourcePackInfo.Priority.TOP, что даёт высший приоритет. Этот скрипт
+//     собирает такой пак в client-assets/hats-resourcepack.zip.
 //
 //  Как это работает на клиенте:
 //   * Базовый предмет — minecraft:paper. Плагин Hats выдаёт игроку paper с
@@ -27,9 +38,16 @@
 
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const ROOT = path.resolve(__dirname, "..");
 const CMD_BASE = 7100; // crown=7101, top_hat=7102, pirate_hat=7103, halo=7104
+
+// Итоговый серверный ресурспак (канал с высоким приоритетом, раздаётся всем).
+const ZIP_OUT = path.join(ROOT, "client-assets", "hats-resourcepack.zip");
+// Стабильный URL ассета в GitHub Releases (кормится scripts/publish-modpack.js).
+const ZIP_URL = "https://github.com/faktogenez/bodaYan/releases/download/hats-pack-v1/hats-resourcepack.zip";
+const PACK_MCMETA = { pack: { description: "bodaYan hats", pack_format: 6 } };
 
 // Клиентские корзины, куда раскладываем ресурспак-ассеты (как в gen-trophies).
 const ROOTS = [
@@ -173,6 +191,90 @@ function writeJson(file, obj) {
     fs.writeFileSync(file, JSON.stringify(obj, null, 2) + "\n", "utf8");
 }
 
+// --- сборка zip без внешних зависимостей (метод STORE) ----------------------
+const CRC_TABLE = (function () {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c >>> 0;
+    }
+    return t;
+})();
+function crc32(buf) {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+}
+// entries: [{ name, data }] — возвращает Buffer валидного zip-архива.
+function buildZip(entries) {
+    const locals = [];
+    const central = [];
+    let offset = 0;
+    for (const e of entries) {
+        const nameBuf = Buffer.from(e.name, "utf8");
+        const data = Buffer.isBuffer(e.data) ? e.data : Buffer.from(e.data, "utf8");
+        const crc = crc32(data);
+
+        const lh = Buffer.alloc(30);
+        lh.writeUInt32LE(0x04034b50, 0);
+        lh.writeUInt16LE(20, 4);
+        lh.writeUInt16LE(0x0800, 6);        // имена в UTF-8
+        lh.writeUInt16LE(0, 8);             // метод 0 = STORE
+        lh.writeUInt16LE(0, 10);
+        lh.writeUInt16LE(0, 12);
+        lh.writeUInt32LE(crc, 14);
+        lh.writeUInt32LE(data.length, 18);  // сжатый размер
+        lh.writeUInt32LE(data.length, 22);  // исходный размер
+        lh.writeUInt16LE(nameBuf.length, 26);
+        lh.writeUInt16LE(0, 28);
+        locals.push(lh, nameBuf, data);
+
+        const cd = Buffer.alloc(46);
+        cd.writeUInt32LE(0x02014b50, 0);
+        cd.writeUInt16LE(20, 4);
+        cd.writeUInt16LE(20, 6);
+        cd.writeUInt16LE(0x0800, 8);
+        cd.writeUInt16LE(0, 10);
+        cd.writeUInt16LE(0, 12);
+        cd.writeUInt16LE(0, 14);
+        cd.writeUInt32LE(crc, 16);
+        cd.writeUInt32LE(data.length, 20);
+        cd.writeUInt32LE(data.length, 24);
+        cd.writeUInt16LE(nameBuf.length, 28);
+        cd.writeUInt16LE(0, 30);
+        cd.writeUInt16LE(0, 32);
+        cd.writeUInt16LE(0, 34);
+        cd.writeUInt16LE(0, 36);
+        cd.writeUInt32LE(0, 38);
+        cd.writeUInt32LE(offset, 42);
+        central.push(cd, nameBuf);
+        offset += lh.length + nameBuf.length + data.length;
+    }
+    const centralBuf = Buffer.concat(central);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(0, 4);
+    end.writeUInt16LE(0, 6);
+    end.writeUInt16LE(entries.length, 8);
+    end.writeUInt16LE(entries.length, 10);
+    end.writeUInt32LE(centralBuf.length, 12);
+    end.writeUInt32LE(offset, 16);
+    end.writeUInt16LE(0, 20);
+    return Buffer.concat(locals.concat([centralBuf, end]));
+}
+
+// Содержимое серверного ресурспака: 4 модели + override paper + pack.mcmeta.
+function packEntries() {
+    const entries = [];
+    for (const h of HATS) {
+        entries.push({ name: "assets/hats/models/hat/" + h.id + ".json", data: JSON.stringify(h.model, null, 2) + "\n" });
+    }
+    entries.push({ name: "assets/minecraft/models/item/paper.json", data: JSON.stringify(paperModel(), null, 2) + "\n" });
+    entries.push({ name: "pack.mcmeta", data: JSON.stringify(PACK_MCMETA, null, 2) + "\n" });
+    return entries;
+}
+
 function main() {
     let written = 0;
     for (const root of ROOTS) {
@@ -192,8 +294,18 @@ function main() {
         written++;
         console.log("[gen-hats] " + root);
     }
+
+    // Серверный ресурспак (высокий приоритет — реально override'ит paper).
+    const zip = buildZip(packEntries());
+    fs.mkdirSync(path.dirname(ZIP_OUT), { recursive: true });
+    fs.writeFileSync(ZIP_OUT, zip);
+    const sha1 = crypto.createHash("sha1").update(zip).digest("hex");
+
     console.log("[gen-hats] готово: " + written + " файлов (" + HATS.length + " модели x " + ROOTS.length + " корзины)");
     console.log("[gen-hats] шляпы: " + HATS.map(function (h) { return h.id + "=" + h.cmd; }).join(", "));
+    console.log("[gen-hats] серверный ресурспак: " + ZIP_OUT + " (" + zip.length + " байт)");
+    console.log("[gen-hats] URL:  " + ZIP_URL);
+    console.log("[gen-hats] sha1: " + sha1);
 }
 
 main();
