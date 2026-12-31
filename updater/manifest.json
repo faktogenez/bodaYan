@@ -63,6 +63,12 @@
       "size": 291897
     },
     {
+      "path": "mods/customcapes-1.0.0.jar",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__customcapes-1.0.0.jar",
+      "sha1": "9644a62373efa4e94e80fd64f86fc298f83c1725",
+      "size": 15407
+    },
+    {
       "path": "mods/CustomNPCs-1.16.5.20220515.jar",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__CustomNPCs-1.16.5.20220515.jar",
       "sha1": "868c476be34bac92bc4f98d864a8d62c3792817d",
