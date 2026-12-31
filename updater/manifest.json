@@ -65,8 +65,8 @@
     {
       "path": "mods/customcapes-1.0.0.jar",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__customcapes-1.0.0.jar",
-      "sha1": "9644a62373efa4e94e80fd64f86fc298f83c1725",
-      "size": 15407
+      "sha1": "2919b31c36c3ff08247397e32374b6c13ce7bacf",
+      "size": 15726
     },
     {
       "path": "mods/CustomNPCs-1.16.5.20220515.jar",
@@ -329,26 +329,26 @@
     {
       "path": "customnpcs/assets/hats/models/hat/crown.json",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__hats__models__hat__crown.json",
-      "sha1": "4a03419cc86c0e5b6dfcb2d7fbfcd03d33d71b27",
-      "size": 8312
+      "sha1": "7905d317c3f644bdea22606c9619ba182b83e7a4",
+      "size": 8334
     },
     {
       "path": "customnpcs/assets/hats/models/hat/halo.json",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__hats__models__hat__halo.json",
-      "sha1": "ddd14fada42988ee3525ec96979b6a69ae8d5fb8",
-      "size": 2174
+      "sha1": "026cc7986f659c8920a2b4065c28f9f34e7c1257",
+      "size": 2234
     },
     {
       "path": "customnpcs/assets/hats/models/hat/pirate_hat.json",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__hats__models__hat__pirate_hat.json",
-      "sha1": "e7ba65efeb0d8a48713542cd840a3d05f79a331e",
-      "size": 5810
+      "sha1": "fe93276721f7bfdeed04d95a925b7b1f3b5bf7db",
+      "size": 5950
     },
     {
       "path": "customnpcs/assets/hats/models/hat/top_hat.json",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__hats__models__hat__top_hat.json",
-      "sha1": "5aa43a0870df8ea06074af70ef77453dd6e68b6b",
-      "size": 1748
+      "sha1": "7b7924c62d670a9cccdcd8489e191f19e1e08621",
+      "size": 1755
     },
     {
       "path": "customnpcs/assets/minecraft/models/item/paper.json",

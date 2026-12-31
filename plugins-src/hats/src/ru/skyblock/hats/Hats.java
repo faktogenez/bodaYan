@@ -7,6 +7,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,8 +29,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -39,6 +42,11 @@ import java.util.UUID;
  * шлема. Ресурспак (папка customnpcs, монтируется CustomNPCs как ресурспак)
  * переопределяет assets/minecraft/models/item/paper.json и подставляет модель
  * hats:hat/&lt;id&gt;. Клиентские моды не нужны — шляпы видно всем.
+ *
+ * ВЛАДЕНИЕ. Плагин хранит список купленных шляп на игрока (data.yml). Гардероб
+ * (/hats) показывает ТОЛЬКО купленные шляпы; выдать владение можно командой
+ * /hats give (её вызывает магазин из консоли). Так продажа шляп имеет смысл:
+ * бесплатно надеть чужую шляпу нельзя.
  *
  * Только визуал: плагин не выдаёт статов, не спавнит сущностей, не трогает бой.
  */
@@ -75,6 +83,7 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
     );
 
     private final Map<UUID, String> equipped = new HashMap<UUID, String>();
+    private final Map<UUID, Set<String>> owned = new HashMap<UUID, Set<String>>();
     private NamespacedKey hatKey;
     private File dataFile;
     private YamlConfiguration data;
@@ -88,7 +97,7 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
             getCommand("hats").setExecutor(this);
             getCommand("hats").setTabCompleter(this);
         }
-        getLogger().info("Hats включён: " + HATS.size() + " шляпы, надето у " + equipped.size() + " игроков.");
+        getLogger().info("Hats включён: " + HATS.size() + " шляпы.");
     }
 
     @Override
@@ -141,7 +150,39 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
         return null;
     }
 
+    // --- владение ------------------------------------------------------------
+
+    private Set<String> ownedSet(Player p) {
+        Set<String> set = owned.get(p.getUniqueId());
+        if (set == null) {
+            set = new HashSet<String>();
+            owned.put(p.getUniqueId(), set);
+        }
+        return set;
+    }
+
+    /** Купленные шляпы игрока в порядке каталога. */
+    private List<Hat> ownedHats(Player p) {
+        List<Hat> out = new ArrayList<Hat>();
+        Set<String> set = owned.get(p.getUniqueId());
+        if (set == null || set.isEmpty()) {
+            return out;
+        }
+        for (Hat h : HATS) {
+            if (set.contains(h.id)) {
+                out.add(h);
+            }
+        }
+        return out;
+    }
+
     // --- надевание / снятие --------------------------------------------------
+
+    /** Выдать шляпу (владение) и сразу надеть. Вызывает магазин через /hats give. */
+    private void grant(Player p, Hat hat) {
+        ownedSet(p).add(hat.id);
+        equip(p, hat);
+    }
 
     private void equip(Player p, Hat hat) {
         ItemStack current = p.getInventory().getHelmet();
@@ -194,8 +235,20 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
     private void openWardrobe(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, GUI_TITLE);
         int[] slots = {10, 12, 14, 16};
-        for (int i = 0; i < HATS.size() && i < slots.length; i++) {
-            inv.setItem(slots[i], hatItem(HATS.get(i)));
+        List<Hat> mine = ownedHats(p);
+        if (mine.isEmpty()) {
+            ItemStack none = new ItemStack(Material.PAPER);
+            ItemMeta nm = none.getItemMeta();
+            if (nm != null) {
+                nm.setDisplayName("\u00A77У вас пока нет шляп");
+                nm.setLore(Arrays.asList("\u00A78Купите шляпу в магазине.", "\u00A78Надеть её можно здесь."));
+                none.setItemMeta(nm);
+            }
+            inv.setItem(13, none);
+        } else {
+            for (int i = 0; i < mine.size() && i < slots.length; i++) {
+                inv.setItem(slots[i], hatItem(mine.get(i)));
+            }
         }
         ItemStack remove = new ItemStack(Material.BARRIER);
         ItemMeta rm = remove.getItemMeta();
@@ -228,14 +281,15 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
         if (it.getType() == Material.BARRIER) {
             unequip(p);
             p.sendMessage("\u00A77Шляпа снята.");
-        } else {
-            Hat hat = hatOf(it);
-            if (hat != null) {
-                equip(p, hat);
-                p.sendMessage("\u00A77Надето: " + hat.name);
-            }
+            p.closeInventory();
+            return;
         }
-        p.closeInventory();
+        Hat hat = hatOf(it);
+        if (hat != null && ownedSet(p).contains(hat.id)) {
+            equip(p, hat);
+            p.sendMessage("\u00A77Надето: " + hat.name);
+            p.closeInventory();
+        }
     }
 
     // --- защита надетой шляпы -----------------------------------------------
@@ -333,7 +387,7 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
                 sender.sendMessage("\u00A7cИгрок или шляпа не найдены.");
                 return true;
             }
-            equip(t, hat);
+            grant(t, hat);
             sender.sendMessage("\u00A77Выдано " + hat.name + " \u00A77игроку " + t.getName());
             return true;
         }
@@ -395,6 +449,8 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
     }
 
     // --- хранение ------------------------------------------------------------
+    // data.yml: players.<uuid>.equipped = <id>, players.<uuid>.owned = [id, ...]
+    // Старый формат players.<uuid>: <id> (строка) читается как «надето + куплено».
 
     private void loadData() {
         if (dataFile == null) {
@@ -402,12 +458,35 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
         }
         data = YamlConfiguration.loadConfiguration(dataFile);
         equipped.clear();
-        if (data.isConfigurationSection("players")) {
-            for (String key : data.getConfigurationSection("players").getKeys(false)) {
+        owned.clear();
+        ConfigurationSection sec = data.getConfigurationSection("players");
+        if (sec != null) {
+            for (String key : sec.getKeys(false)) {
+                UUID id;
                 try {
-                    equipped.put(UUID.fromString(key), data.getString("players." + key));
-                } catch (IllegalArgumentException ignored) {
-                    // некорректный uuid — пропускаем
+                    id = UUID.fromString(key);
+                } catch (IllegalArgumentException ex) {
+                    continue; // некорректный uuid — пропускаем
+                }
+                String base = "players." + key;
+                Set<String> set = new HashSet<String>();
+                String eq = null;
+                if (data.isConfigurationSection(base)) {
+                    eq = data.getString(base + ".equipped");
+                    for (String s : data.getStringList(base + ".owned")) {
+                        if (byId(s) != null) {
+                            set.add(s);
+                        }
+                    }
+                } else {
+                    eq = data.getString(base); // старый формат
+                }
+                if (eq != null && byId(eq) != null) {
+                    set.add(eq);
+                    equipped.put(id, eq);
+                }
+                if (!set.isEmpty()) {
+                    owned.put(id, set);
                 }
             }
         }
@@ -418,8 +497,19 @@ public final class Hats extends JavaPlugin implements Listener, CommandExecutor,
             return;
         }
         data.set("players", null);
-        for (Map.Entry<UUID, String> en : equipped.entrySet()) {
-            data.set("players." + en.getKey().toString(), en.getValue());
+        Set<UUID> all = new HashSet<UUID>();
+        all.addAll(equipped.keySet());
+        all.addAll(owned.keySet());
+        for (UUID id : all) {
+            String base = "players." + id.toString();
+            String eq = equipped.get(id);
+            if (eq != null) {
+                data.set(base + ".equipped", eq);
+            }
+            Set<String> set = owned.get(id);
+            if (set != null && !set.isEmpty()) {
+                data.set(base + ".owned", new ArrayList<String>(set));
+            }
         }
         try {
             if (!getDataFolder().exists()) {
