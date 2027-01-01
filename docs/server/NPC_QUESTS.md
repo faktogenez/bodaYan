@@ -294,6 +294,7 @@
 | `pet_pikachu` | Пикачу | 2 000 | `give %player% animepets:pikachupetmob_spawn_egg` |
 | `pet_eevee` | Иви | 6 000 | `give %player% animepets:eevee_spawn_egg` |
 | `pet_happy` | Хэппи | 15 000 | `give %player% animepets:happy_pet_spawn_egg` |
+| `pet_piplup` | Пиплуп | 10 000 | `give %player% animepets:piplup_pet_spawn_egg` |
 
 *Плащи (`cape`) — мод `customcapes`, повторная покупка переодевает (`unlimited`)*
 

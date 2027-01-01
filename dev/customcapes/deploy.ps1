@@ -3,7 +3,7 @@ $proj = "C:\Users\LEO\AppleLauncher\dev\customcapes"
 Set-Location $proj
 
 # 1. Build
-.\gradlew.bat build --console=plain
+.\gradlew.bat clean build --console=plain
 if ($LASTEXITCODE -ne 0) { Write-Host "BUILD FAILED - send the output above" -ForegroundColor Red; exit 1 }
 
 # 2. Check jar contents

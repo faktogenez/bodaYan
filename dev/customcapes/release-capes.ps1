@@ -7,7 +7,7 @@ $jar = "$proj\build\libs\customcapes-1.0.0.jar"
 
 # 1. Build
 Set-Location $proj
-.\gradlew.bat build --console=plain
+.\gradlew.bat clean build --console=plain
 if ($LASTEXITCODE -ne 0) { Write-Host "BUILD FAILED" -ForegroundColor Red; exit 1 }
 
 # 2. Copy into launcher repo (manifest is generated from minecraft\game) and into local server/client
