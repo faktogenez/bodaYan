@@ -65,8 +65,8 @@
     {
       "path": "mods/customcapes-1.0.0.jar",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/mods__customcapes-1.0.0.jar",
-      "sha1": "2919b31c36c3ff08247397e32374b6c13ce7bacf",
-      "size": 15726
+      "sha1": "beccbe50cd6264d273211d17ba0227d5853395ff",
+      "size": 18153
     },
     {
       "path": "mods/CustomNPCs-1.16.5.20220515.jar",
@@ -293,14 +293,20 @@
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_shop.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_shop.png",
-      "sha1": "d5ddf38b552f67f3e27816fc6ebe5508f296212f",
-      "size": 1541771
+      "sha1": "b12e219a999455bbd5b86d04465ead2c1e214b91",
+      "size": 1676728
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_trophy.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_trophy.png",
       "sha1": "92a53a354a0aa437cc962da35c5d7ba2ecb41ef7",
       "size": 1498566
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/shop_card_hit.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__shop_card_hit.png",
+      "sha1": "c4b28e28041918cc83afd92ecee534caad80f412",
+      "size": 120
     },
     {
       "path": "customnpcs/assets/customnpcs/textures/gui/trophy_event_common.png",
