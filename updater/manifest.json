@@ -297,6 +297,24 @@
       "size": 1622059
     },
     {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_shop_cape.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_shop_cape.png",
+      "sha1": "d600f4020f3f9fd11102a1147509ba948d3f9984",
+      "size": 874306
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_shop_hat.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_shop_hat.png",
+      "sha1": "28292a2d47e749d04ad3c4721523bba82c61c770",
+      "size": 887955
+    },
+    {
+      "path": "customnpcs/assets/customnpcs/textures/gui/panel_shop_pet.png",
+      "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_shop_pet.png",
+      "sha1": "b5b9093ab62e0dda2b911cd4d8207919f4ca6595",
+      "size": 889996
+    },
+    {
       "path": "customnpcs/assets/customnpcs/textures/gui/panel_trophy.png",
       "url": "https://github.com/faktogenez/bodaYan/releases/download/modpack-v2/customnpcs__assets__customnpcs__textures__gui__panel_trophy.png",
       "sha1": "92a53a354a0aa437cc962da35c5d7ba2ecb41ef7",
