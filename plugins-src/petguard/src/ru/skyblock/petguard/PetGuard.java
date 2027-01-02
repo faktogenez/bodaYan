@@ -159,7 +159,8 @@ public final class PetGuard extends JavaPlugin implements Listener, CommandExecu
         new BukkitRunnable() {
             @Override
             public void run() {
-                sweep();
+                adoptTaggedPets();
+            sweep();
             }
         }.runTaskTimer(this, checkPeriodTicks, checkPeriodTicks);
 
@@ -387,6 +388,26 @@ public final class PetGuard extends JavaPlugin implements Listener, CommandExecu
         missCount.remove(pet.getUniqueId());
     }
 
+    /**
+     * Привязка питомцев по тегу: сущность, заспавненная командой с тегом
+     * pg_owner_<ник>, регистрируется за этим игроком (без яйца и без NMS).
+     */
+    private void adoptTaggedPets() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            String tag = "pg_owner_" + p.getName();
+            for (World w : Bukkit.getWorlds()) {
+                for (Entity e : w.getEntities()) {
+                    if (!e.getScoreboardTags().contains(tag)) continue;
+                    if (petOwner.containsKey(e.getUniqueId())) continue;
+                    petOwner.put(e.getUniqueId(), p.getUniqueId());
+                    petLoc.put(e.getUniqueId(), e.getLocation());
+                    getLogger().info("[PetGuard] питомец " + e.getType().getName()
+                            + " привязан к " + p.getName() + " по тегу.");
+                }
+            }
+        }
+    }
+
     /** Питомцы владельца, загруженные в данный момент в его текущем мире. */
     private List<Entity> collectOwnedPets(Player p) {
         List<Entity> out = new ArrayList<>();
@@ -534,6 +555,12 @@ public final class PetGuard extends JavaPlugin implements Listener, CommandExecu
     private boolean addEntityToWorld(Object nmsWorld, Object nmsEntity) {
         Class<?> wc = nmsWorld.getClass();
         Class<?> ec = nmsEntity.getClass();
+        // Чанк в точке появления должен быть загружен, иначе питомец не приживается в мире.
+        try {
+            Entity be0 = bukkitOf(nmsEntity);
+            if (be0 != null) be0.getLocation().getChunk().load(true);
+        } catch (Throwable ignoredChunk) {
+        }
         getLogger().info("[dbg] addEntity: world=" + wc.getName()
                 + " entity=" + ec.getName() + " interfaces="
                 + java.util.Arrays.toString(wc.getInterfaces()));
@@ -558,7 +585,12 @@ public final class PetGuard extends JavaPlugin implements Listener, CommandExecu
                     getLogger().info("[dbg] addEntity: " + m.getName() + " -> false, пробую дальше");
                     continue;
                 }
-                getLogger().info("[dbg] addEntity: " + m.getName() + " OK -> " + r);
+                if (!isInWorld(nmsEntity)) {
+                    getLogger().info("[dbg] addEntity: " + m.getName() + " вернул " + r
+                            + ", но питомца нет в мире — пробую дальше");
+                    continue;
+                }
+                getLogger().info("[dbg] addEntity: " + m.getName() + " OK (проверено в мире)");
                 return true;
             } catch (Throwable t) {
                 getLogger().log(java.util.logging.Level.WARNING,
@@ -570,6 +602,20 @@ public final class PetGuard extends JavaPlugin implements Listener, CommandExecu
             getLogger().warning("[dbg] addEntity: нет кандидатов с совместимым типом параметра");
         }
         dumpWorldMethods(wc);
+        return false;
+    }
+
+    /** Проверка: сущность реально присутствует в загруженных сущностях своего мира. */
+    private boolean isInWorld(Object nmsEntity) {
+        Entity be = bukkitOf(nmsEntity);
+        if (be == null) return false;
+        try {
+            UUID id = be.getUniqueId();
+            for (Entity e : be.getWorld().getEntities()) {
+                if (id.equals(e.getUniqueId())) return true;
+            }
+        } catch (Throwable ignored) {
+        }
         return false;
     }
 
