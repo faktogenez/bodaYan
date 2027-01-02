@@ -1,0 +1,15 @@
+name: PetGuard
+version: 1.0.0
+main: ru.skyblock.petguard.PetGuard
+api-version: '1.16'
+author: bodaYan
+description: Защита питомцев AnimePets - полный иммунитет, возврат к владельцу, защита от падения в пустоту.
+commands:
+  petguard:
+    description: Управление PetGuard (give/status/recall/save/purge/reload)
+    usage: /petguard <give|status|recall|save|purge|reload>
+    permission: petguard.admin
+permissions:
+  petguard.admin:
+    description: Доступ к команде /petguard
+    default: op
